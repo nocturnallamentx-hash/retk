@@ -1,0 +1,51 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures:  amd64 arm64
+Codename: jammy
+Components: main
+Date: Wed, 09 Dec 2026 06:12:39 +0000
+Description: RETK packages for jammy
+Label: RETK
+Origin: RETK
+Suite: jammy
+MD5Sum:
+ 6576bd1efa6b2796d833ef11631f412c              174 Release
+ c51b7c639cc9142388d6db0626a416cb              708 main/binary-amd64/Packages
+ 3cc635ad5f16030bfc27302f7d06b929              504 main/binary-amd64/Packages.gz
+ 033392e1b341e900c2a2be7ef0cf4c8a              708 main/binary-arm64/Packages
+ c40c175d063af254e2f734bccecdc6e1              504 main/binary-arm64/Packages.gz
+SHA1:
+ d55979acb535e63bc4ba1e47ef555e694042a90c              174 Release
+ 29f0f2dabc390c67be4777b66196194e92332e40              708 main/binary-amd64/Packages
+ c2f77fa1a85bdadebebbb31ee089632da087f1a7              504 main/binary-amd64/Packages.gz
+ d5cf1b876de4c69655aac4b93b2bebed6bc3e69e              708 main/binary-arm64/Packages
+ 98a0e84d96170c9d5c7208e8233be40c31a584ef              504 main/binary-arm64/Packages.gz
+SHA256:
+ 89ac43947f74a1aa6cb2dc0cfe9e08548686227f9a8e845d5ede3c174a7ffeee              174 Release
+ 1ad98fa2219b8c60aaae4959ea3c5dad797b38a066f1890a241379286a11667e              708 main/binary-amd64/Packages
+ 08178cdb35e8af53142eecb7fe5e8926b56911ad0e226cdb0837e6ad7b96969e              504 main/binary-amd64/Packages.gz
+ 7b22f77d01577e0d03f4363c200075d5904b45abf7cb9151033bde71f20596d4              708 main/binary-arm64/Packages
+ 668450ec77307adf5353803b8d4e12181d2e920aecc12c4a95797b6ab8618df5              504 main/binary-arm64/Packages.gz
+SHA512:
+ 6b0c3a38bb9fbede29831955224184f588e75a85f335f4c31ccbccd16391ad77d84d764b7e20f2d879ec62e853fd9b3007a0086d8e928198b8f71b110f171ca7              174 Release
+ 070c2e5a2cf07c417726acf3646277b116f39c80b13ba4ea32a52fc88fe95897759750b9610b82e6a9f8d4c4ca778babcc09e470fa112f30801e52bc62d0a285              708 main/binary-amd64/Packages
+ a0933a1a9e0be624ee5f02db5084048fc572b7d0ce9ee4ccfe069403691d9e731f107ebd9fd1c4ad9edadc6dc6c21dd13ef7e1f20f41839aabe4e041e0cc77ad              504 main/binary-amd64/Packages.gz
+ 39e2d174fe07f9e9562f742b04b3ee865fae1909d08c1db923526a2f5b443bbdbaab6acba3ba9b0960f43fa661a73699c753df73f028c3bec7a5e3e9481965ec              708 main/binary-arm64/Packages
+ 09bea19f59320457fb49c0f2aebbb235633139be6738decc8ec3c6ee9bd62c994573e1762e96e8130c69b6991dd5e899e3be47eed25e55596d221a4dd6e69206              504 main/binary-arm64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEEhpibtUiwO8VZ7zopI/hQNN60b6oFAmsY8VcACgkQI/hQNN60
+b6pB2hAAmdB2OCHlcoC3Qj4Wim1+uEa/KF1h8o95tXyj6v56seSZWXE3aWrgSByO
+NDrAdybasTjuYGMH66CRD0nnrl8apPpGkj6vf9ZCwYPev9g4rCQMXwORT2tQitoj
+reKq8UV3qrTekk0VH0NXTm1bELz9yV92LXDkWY7egVB73fGxaM8PcwBB1r3hCZXS
+8FCYN5XR18ZmKx13Kuj9pJ48zqKyghPloW6fdEgr1qWRQ8wru4oueViBZRW9uTha
+xN4YQdBrGoCAsMjvrtrpmi28VeF97gqs0+9S7e7kmR+QlJC611m3H96e+7so/ita
+LhkCZKav9xHCo1PubN6ma6VpDLBP+zgwvnVbbaQmlDfUqJ1O6kDbfi1AlahOxE/d
+kDJ5dvYVkTen2j66RPDBdttwgvNG8z1LxW3VFHPI1ZzWiBkxL0FOqoWxBUu0ouKm
+o+kitBsCGap2ZnKkRB1aElgs+HGEs88tdhMb4oXHdCA427OWKSF5DeH/SHjNEqc7
+vII50J0+r6E+I7hy+Idxyz7LVts+uIbZwGc5pR+h0jRTH6K1a1gjQc9cQyRrbij6
+dnJnsRzR5DuwJUOIbRJMC/7rhvWkSnBN4yGYiO7amUBlhsowXSbgSNtvX/n9VemB
+funF/0HX3OGBGXI0isVnALzUwmpkEJ5ALh/ikEYAa5Fs+BnbWNQ=
+=c2c2
+-----END PGP SIGNATURE-----

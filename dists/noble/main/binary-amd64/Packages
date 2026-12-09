@@ -1,0 +1,17 @@
+Package: retk
+Architecture: amd64
+Version: 0.1.0
+Priority: optional
+Section: devel
+Maintainer: nocturnallamentx-hash <nocturnal.lamentx@gmail.com>
+Installed-Size: 653
+Depends: libc6 (>= 2.38), libcapstone4 (>= 4)
+Filename: pool/noble/main/r/retk/retk_0.1.0_amd64.deb
+Size: 214380
+MD5sum: ed90321a2d3eda87ed1e79268899e608
+SHA1: f5bb18b97341bd1aac72a3fc3736e602bc23e349
+SHA256: e16937aaebecc40486e059c8e7dfb2aa1b4f45de770f39d294339f26699981e5
+SHA512: 57b7ea0bb4c01ff02e5f6955267f87e30b9c789ed8982c9c539668ecf52038c5702ac865779af79049c4b20b9e4a1751541459784a4858208c6b34535b3c0917
+Homepage: https://github.com/nocturnallamentx-hash/retk
+Description: Modular reverse-engineering toolkit for ELF and PE binaries
+

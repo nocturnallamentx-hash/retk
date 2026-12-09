@@ -1,0 +1,32 @@
+Architectures:  amd64 arm64
+Codename: noble
+Components: main
+Date: Wed, 09 Dec 2026 06:12:39 +0000
+Description: RETK packages for noble
+Label: RETK
+Origin: RETK
+Suite: noble
+MD5Sum:
+ 43343381d436e8043df9a6a989cdb981              174 Release
+ 4fe366b103524302796eaeab4bcdbfd2              708 main/binary-amd64/Packages
+ 29e7ed7c4a8daab29186c424f2c5fcfc              502 main/binary-amd64/Packages.gz
+ c1e4dabee8138f96d6b81e7c63be7f0d              708 main/binary-arm64/Packages
+ 041e9685941fefda8294b5724d2378bf              502 main/binary-arm64/Packages.gz
+SHA1:
+ 2eac15184f23de5f1523eecbc287b447c4c7b982              174 Release
+ 5f32fa26b5612fc75d57415bd16a2c1e10e81595              708 main/binary-amd64/Packages
+ c42fcfc5393f94e7ad58305e77a5361db41f94f3              502 main/binary-amd64/Packages.gz
+ b6afd248d36ca2cf585dc9006eb01e7e7db2ec8d              708 main/binary-arm64/Packages
+ 221b3a6071f5f44fbefa66298f6b2298b09bfdaa              502 main/binary-arm64/Packages.gz
+SHA256:
+ 8ec5a09e5c3f600edb104ec6f01b6e40f9d105ac68eac6565f8e4854722794d9              174 Release
+ 1b5023e82a960c46bd239fd88143575b594ff1715b9d70dddb12171acfd4acab              708 main/binary-amd64/Packages
+ e32195d43168119c6efc3110c6ffbe9eb2935cf4cd245124ca5f2729f2b5e285              502 main/binary-amd64/Packages.gz
+ 9c8a972395b2614cfa5961aac837ac3fdfc38150b91a23fa80fdccdd6101b870              708 main/binary-arm64/Packages
+ d8ea9492e5950404f1c707b4d0fbce66165617e2313910ebd4b6166399d26ea4              502 main/binary-arm64/Packages.gz
+SHA512:
+ 618c36984ee7c17e3e91a04186e757643ab25c8e0b4647c6d6a81fe5d73d36c34a9a00a7137cb05ed062ab4536523c094dc4cc6510aa4e81fd567d352d58636d              174 Release
+ f94d686c663abfb21bcc9ef2974f8ee2ca6eb642832cce198c20c8568845d121f8c2892a5835554c1eb462de04fa62051dbe478c1035c8cc89576ab75d4f0aff              708 main/binary-amd64/Packages
+ 6dc3f9744934e3ce29a5cfd2285314bbf72fd171b26214bf3fe9227db53a4ea96e924a6c788b2bb86b10209c6a85eb9572f4a70e77dffa196df8343a5ea8e446              502 main/binary-amd64/Packages.gz
+ 1105f130d95ffb2843b0aa0f71d042257b1230cca16936a3e83068b48232b4b5b48ea9fb9bc5f1090451810ed877410a821e00fa7ec7869ab2db3123588f56b2              708 main/binary-arm64/Packages
+ 41f884c1c0b3c967e3f0cd0a70238e60a907e334b92b4ef6899a59aa05022c2f8425fecf60fd0db468e4a62d7110e821878bcfbe3ff06ea9cdd2c39626f1d63e              502 main/binary-arm64/Packages.gz
