@@ -7,11 +7,11 @@ Maintainer: nocturnallamentx-hash <nocturnal.lamentx@gmail.com>
 Installed-Size: 629
 Depends: libc6 (>= 2.34), libcapstone4 (>= 4)
 Filename: pool/jammy/main/r/retk/retk_0.1.0_amd64.deb
-Size: 204130
-MD5sum: dcc147890c3b6cba8740eb2ad5be4cbf
-SHA1: c0ec32b06fbb3de2136e416e698702e248eb63b3
-SHA256: 5cd9f175ca6732b4c6ab0d5a0e89d51d44c42a9df25c215d2e38981bce874559
-SHA512: f09034111e683f16189b0fa2e5f02284ff8849b6141a14b782531de23a65b058666fbc2fd1d1122b24e44dd49373255cdb13887199b6b528a1d8c3e699d37ea6
+Size: 204124
+MD5sum: 4060dd985ecd8aadd895a1612848157d
+SHA1: 7f832584237836c94e8cbdc4731415357a40ee33
+SHA256: d85174b82561962f2b9790d36ba828b13cf4a8bce8adc2e98b225b0a1a4b1b0e
+SHA512: 56a8e196ca0f74139f081c22699ede9a6c3c0183281d8b522b141d1d1bca33c9b4cdb6ff25f4b368debde3e25710a297ce1e148671136e6790fe29c5adb5de1d
 Homepage: https://github.com/nocturnallamentx-hash/retk
 Description: Modular reverse-engineering toolkit for ELF and PE binaries
 

@@ -8,10 +8,10 @@ Installed-Size: 625
 Depends: libc6 (>= 2.34), libcapstone4 (>= 4)
 Filename: pool/bookworm/main/r/retk/retk_0.1.0_amd64.deb
 Size: 206452
-MD5sum: c12b8d0a17d6001d952cb516600e747d
-SHA1: fa3980e57c20d14d0d109084ecd12addd671fc55
-SHA256: 90fb023e085e8dff8dba52e6b5632144c135da9e17fb6bf9b06b4467cb61d23b
-SHA512: 6e1a8e259ee0ca103f41d315223da98f6fb7f5ae65a4f5d2b0f35c50c2385c0e90997ad7de72162dc077f7f4d8dd3ea3e734e59bb086b9c8f75275ee69c5a496
+MD5sum: 6bb92c9d020332c0e78e81d3f4639d9c
+SHA1: aa945322f5918d7cb8885f474c61fcf38d402731
+SHA256: ae17e978e27bbe02416b25e9edf8fb8e38ed105de73028460e39f812abff31ed
+SHA512: e0631b19ae71f59571e6f1424d9aa7731ed599dc6454f8ad017dfcb215484415142495e85ec0990be8fd0bd35c844f20d3e0c151eab6ee35f6edaf8ed8239794
 Homepage: https://github.com/nocturnallamentx-hash/retk
 Description: Modular reverse-engineering toolkit for ELF and PE binaries
 
