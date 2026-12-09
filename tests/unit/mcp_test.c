@@ -404,11 +404,15 @@ int main(void)
     retk_config_t config;
     retk_context_t *ctx = NULL;
     char cwd[RETK_TEST_PATH];
-    char home[RETK_TEST_PATH];
+    /* cwd can use the whole buffer; the suffix needs its own headroom so
+       GCC's -Wformat-truncation proof holds at -Werror. */
+    char home[RETK_TEST_PATH + 128u];
+    int home_len;
 
     RETK_REQUIRE(current_dir(cwd, sizeof(cwd)) == 0);
-    (void)snprintf(home, sizeof(home), "%s/mcp_test_home_%ld", cwd,
-                   RETK_TEST_PID);
+    home_len = snprintf(home, sizeof(home), "%s/mcp_test_home_%ld", cwd,
+                        RETK_TEST_PID);
+    RETK_REQUIRE(home_len > 0 && (size_t)home_len < sizeof(home));
     (void)make_dir(home);
     set_home(home);
 
