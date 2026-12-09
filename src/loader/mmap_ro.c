@@ -1,19 +1,16 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-#include <stdlib.h>
-#include <string.h>
-
 #include "loader/internal.h"
 
 #ifdef _WIN32
 #include <windows.h>
 
-retk_status_t retk_loader_read_file(const char *path, uint8_t **out,
-                                    size_t *out_size)
+retk_status_t retk_loader_map_file(const char *path, const uint8_t **out,
+                                   size_t *out_size)
 {
     HANDLE file;
+    HANDLE mapping;
     LARGE_INTEGER size;
-    uint8_t *buffer;
-    size_t total = 0;
+    const uint8_t *view;
 
     if (path == NULL || out == NULL || out_size == NULL) {
         return RETK_E_INVALID_ARGUMENT;
@@ -40,48 +37,42 @@ retk_status_t retk_loader_read_file(const char *path, uint8_t **out,
         CloseHandle(file);
         return RETK_E_FORMAT;
     }
-    if ((uint64_t)size.QuadPart > RETK_LOADER_MAX_FILE_SIZE) {
+    if ((uint64_t)size.QuadPart > (uint64_t)SIZE_MAX) {
         retk_error_set(RETK_E_UNSUPPORTED,
-                       "'%s' exceeds the %u MiB loader limit", path,
-                       (unsigned)(RETK_LOADER_MAX_FILE_SIZE / (1024u * 1024u)));
+                       "'%s' is too large for this process address space", path);
         CloseHandle(file);
         return RETK_E_UNSUPPORTED;
     }
 
-    buffer = (uint8_t *)malloc((size_t)size.QuadPart);
-    if (buffer == NULL) {
-        retk_error_set(RETK_E_OUT_OF_MEMORY, "loader buffer allocation failed");
+    mapping = CreateFileMappingA(file, NULL, PAGE_READONLY, 0, 0, NULL);
+    if (mapping == NULL) {
+        retk_error_set(RETK_E_IO, "cannot create read-only mapping for '%s' (win32 error %lu)",
+                       path, (unsigned long)GetLastError());
         CloseHandle(file);
-        return RETK_E_OUT_OF_MEMORY;
+        return RETK_E_IO;
+    }
+    view = (const uint8_t *)MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
+    if (view == NULL) {
+        retk_error_set(RETK_E_IO, "cannot map '%s' (win32 error %lu)", path,
+                       (unsigned long)GetLastError());
+        CloseHandle(mapping);
+        CloseHandle(file);
+        return RETK_E_IO;
     }
 
-    while (total < (size_t)size.QuadPart) {
-        DWORD chunk = (DWORD)((size_t)size.QuadPart - total);
-        DWORD moved = 0;
-
-        if (chunk > 0x10000000u) {
-            chunk = 0x10000000u;
-        }
-        if (!ReadFile(file, buffer + total, chunk, &moved, NULL)) {
-            retk_error_set(RETK_E_IO, "read of '%s' failed (win32 error %lu)",
-                           path, (unsigned long)GetLastError());
-            free(buffer);
-            CloseHandle(file);
-            return RETK_E_IO;
-        }
-        if (moved == 0) {
-            retk_error_set(RETK_E_IO, "short read on '%s'", path);
-            free(buffer);
-            CloseHandle(file);
-            return RETK_E_IO;
-        }
-        total += moved;
-    }
-
+    CloseHandle(mapping);
     CloseHandle(file);
-    *out = buffer;
-    *out_size = total;
+    *out = view;
+    *out_size = (size_t)size.QuadPart;
     return RETK_OK;
+}
+
+void retk_loader_unmap_file(const uint8_t *data, size_t size)
+{
+    (void)size;
+    if (data != NULL) {
+        (void)UnmapViewOfFile(data);
+    }
 }
 #else
 #include <fcntl.h>
@@ -89,13 +80,12 @@ retk_status_t retk_loader_read_file(const char *path, uint8_t **out,
 #include <sys/stat.h>
 #include <unistd.h>
 
-retk_status_t retk_loader_read_file(const char *path, uint8_t **out,
-                                    size_t *out_size)
+retk_status_t retk_loader_map_file(const char *path, const uint8_t **out,
+                                   size_t *out_size)
 {
     int fd;
     struct stat st;
     void *mapping;
-    uint8_t *buffer;
 
     if (path == NULL || out == NULL || out_size == NULL) {
         return RETK_E_INVALID_ARGUMENT;
@@ -113,10 +103,9 @@ retk_status_t retk_loader_read_file(const char *path, uint8_t **out,
         (void)close(fd);
         return RETK_E_FORMAT;
     }
-    if ((uint64_t)st.st_size > RETK_LOADER_MAX_FILE_SIZE) {
+    if ((uint64_t)st.st_size > (uint64_t)SIZE_MAX) {
         retk_error_set(RETK_E_UNSUPPORTED,
-                       "'%s' exceeds the %u MiB loader limit", path,
-                       (unsigned)(RETK_LOADER_MAX_FILE_SIZE / (1024u * 1024u)));
+                       "'%s' is too large for this process address space", path);
         (void)close(fd);
         return RETK_E_UNSUPPORTED;
     }
@@ -128,20 +117,17 @@ retk_status_t retk_loader_read_file(const char *path, uint8_t **out,
         return RETK_E_IO;
     }
 
-    buffer = (uint8_t *)malloc((size_t)st.st_size);
-    if (buffer == NULL) {
-        retk_error_set(RETK_E_OUT_OF_MEMORY, "loader buffer allocation failed");
-        (void)munmap(mapping, (size_t)st.st_size);
-        (void)close(fd);
-        return RETK_E_OUT_OF_MEMORY;
-    }
-
-    memcpy(buffer, mapping, (size_t)st.st_size);
-    (void)munmap(mapping, (size_t)st.st_size);
     (void)close(fd);
 
-    *out = buffer;
+    *out = (const uint8_t *)mapping;
     *out_size = (size_t)st.st_size;
     return RETK_OK;
+}
+
+void retk_loader_unmap_file(const uint8_t *data, size_t size)
+{
+    if (data != NULL) {
+        (void)munmap((void *)(uintptr_t)data, size);
+    }
 }
 #endif

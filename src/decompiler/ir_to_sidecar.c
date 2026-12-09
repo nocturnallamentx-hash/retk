@@ -45,6 +45,8 @@ const char *retk_arch_name_for_sidecar(retk_arch_t arch)
     case RETK_ARCH_X86:    return "x86";
     case RETK_ARCH_X86_64: return "x86_64";
     case RETK_ARCH_ARM64:  return "aarch64";
+    case RETK_ARCH_ARM:    return "arm";
+    case RETK_ARCH_THUMB:  return "thumb";
     case RETK_ARCH_UNKNOWN:
     default:               return NULL;
     }

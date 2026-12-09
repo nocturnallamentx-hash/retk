@@ -8,27 +8,60 @@ static retk_opcode_t opcode_for(const char *m)
         return RETK_OP_OTHER;
     }
     if (strcmp(m, "mov") == 0 || strcmp(m, "movzx") == 0 ||
-        strcmp(m, "movsx") == 0 || strcmp(m, "movsxd") == 0) {
+        strcmp(m, "movsx") == 0 || strcmp(m, "movsxd") == 0 ||
+        strcmp(m, "csel") == 0 || strcmp(m, "csinc") == 0 ||
+        strcmp(m, "csinv") == 0 || strcmp(m, "csneg") == 0 ||
+        strcmp(m, "mrs") == 0 || strcmp(m, "msr") == 0 ||
+        strcmp(m, "sxtb") == 0 || strcmp(m, "sxth") == 0 ||
+        strcmp(m, "sxtw") == 0 || strcmp(m, "uxtb") == 0 ||
+        strcmp(m, "uxth") == 0 || strcmp(m, "uxtw") == 0) {
         return RETK_OP_MOV;
     }
-    if (strcmp(m, "add") == 0) { return RETK_OP_ADD; }
-    if (strcmp(m, "sub") == 0) { return RETK_OP_SUB; }
-    if (strcmp(m, "mul") == 0 || strcmp(m, "imul") == 0) { return RETK_OP_MUL; }
-    if (strcmp(m, "div") == 0 || strcmp(m, "idiv") == 0) { return RETK_OP_DIV; }
-    if (strcmp(m, "and") == 0) { return RETK_OP_AND; }
-    if (strcmp(m, "or") == 0) { return RETK_OP_OR; }
-    if (strcmp(m, "xor") == 0) { return RETK_OP_XOR; }
+    if (strcmp(m, "add") == 0 || strcmp(m, "adds") == 0 ||
+        strcmp(m, "adc") == 0 || strcmp(m, "adcs") == 0) {
+        return RETK_OP_ADD;
+    }
+    if (strcmp(m, "sub") == 0 || strcmp(m, "subs") == 0 ||
+        strcmp(m, "sbc") == 0 || strcmp(m, "sbcs") == 0) {
+        return RETK_OP_SUB;
+    }
+    if (strcmp(m, "mul") == 0 || strcmp(m, "imul") == 0 ||
+        strcmp(m, "madd") == 0 || strcmp(m, "msub") == 0) {
+        return RETK_OP_MUL;
+    }
+    if (strcmp(m, "div") == 0 || strcmp(m, "idiv") == 0 ||
+        strcmp(m, "sdiv") == 0 || strcmp(m, "udiv") == 0) {
+        return RETK_OP_DIV;
+    }
+    if (strcmp(m, "and") == 0 || strcmp(m, "ands") == 0 ||
+        strcmp(m, "bic") == 0 || strcmp(m, "bics") == 0) {
+        return RETK_OP_AND;
+    }
+    if (strcmp(m, "or") == 0 || strcmp(m, "orr") == 0 ||
+        strcmp(m, "orn") == 0) {
+        return RETK_OP_OR;
+    }
+    if (strcmp(m, "xor") == 0 || strcmp(m, "eor") == 0 ||
+        strcmp(m, "eon") == 0) {
+        return RETK_OP_XOR;
+    }
     if (strcmp(m, "shl") == 0 || strcmp(m, "sal") == 0) { return RETK_OP_SHL; }
     if (strcmp(m, "shr") == 0 || strcmp(m, "sar") == 0) { return RETK_OP_SHR; }
-    if (strcmp(m, "cmp") == 0) { return RETK_OP_CMP; }
-    if (strcmp(m, "test") == 0) { return RETK_OP_TEST; }
-    if (strcmp(m, "lea") == 0) { return RETK_OP_LEA; }
+    if (strcmp(m, "cmp") == 0 || strcmp(m, "cmn") == 0) {
+        return RETK_OP_CMP;
+    }
+    if (strcmp(m, "test") == 0 || strcmp(m, "tst") == 0) {
+        return RETK_OP_TEST;
+    }
+    if (strcmp(m, "lea") == 0 || strcmp(m, "adr") == 0 ||
+        strcmp(m, "adrp") == 0) { return RETK_OP_LEA; }
     if (strcmp(m, "push") == 0) { return RETK_OP_PUSH; }
     if (strcmp(m, "pop") == 0) { return RETK_OP_POP; }
     if (strcmp(m, "jmp") == 0 || strcmp(m, "jmpq") == 0) { return RETK_OP_JMP; }
     if (strcmp(m, "call") == 0 || strcmp(m, "callq") == 0) { return RETK_OP_CALL; }
     if (strcmp(m, "ret") == 0 || strcmp(m, "retq") == 0 ||
-        strcmp(m, "retn") == 0 || strcmp(m, "retf") == 0) {
+        strcmp(m, "retn") == 0 || strcmp(m, "retf") == 0 ||
+        strcmp(m, "retaa") == 0 || strcmp(m, "retab") == 0) {
         return RETK_OP_RET;
     }
     if (strcmp(m, "nop") == 0) { return RETK_OP_NOP; }
@@ -70,6 +103,16 @@ static int operand_is_write(const retk_arch_descriptor_t *arch,
 #if defined(CS_API_MAJOR) && CS_API_MAJOR >= 4
     if (strcmp(arch->name, "aarch64") == 0) {
         const cs_arm64_op *op = &insn->detail->arm64.operands[index];
+
+        if ((op->access & CS_AC_WRITE) != 0) {
+            return 1;
+        }
+        if ((op->access & CS_AC_READ) != 0) {
+            return 0;
+        }
+    } else if (strcmp(arch->name, "arm") == 0 ||
+               strcmp(arch->name, "thumb") == 0) {
+        const cs_arm_op *op = &insn->detail->arm.operands[index];
 
         if ((op->access & CS_AC_WRITE) != 0) {
             return 1;

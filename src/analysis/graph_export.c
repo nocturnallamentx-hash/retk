@@ -180,10 +180,14 @@ retk_status_t retk_analysis_export_json(const retk_analysis_t *a, char *buf,
     for (i = 0; i < a->xref_count; ++i) {
         const retk_xref_t *x = &a->xrefs[i];
 
-        putf(&o, "%s{\"from\":\"0x%llx\",\"to\":\"0x%llx\","
-                 "\"kind\":\"%s\",\"reg\":%u}",
-             i == 0u ? "" : ",", (unsigned long long)x->from,
-             (unsigned long long)x->to, xref_name(x->kind),
+        putf(&o, "%s{\"from\":\"0x%llx\",", i == 0u ? "" : ",",
+             (unsigned long long)x->from);
+        if (x->to != 0u) {
+            putf(&o, "\"to\":\"0x%llx\",", (unsigned long long)x->to);
+        } else {
+            put(&o, "\"to\":null,");
+        }
+        putf(&o, "\"kind\":\"%s\",\"reg\":%u}", xref_name(x->kind),
              (unsigned int)x->reg_id);
     }
     put(&o, "],\"calls\":[");

@@ -21,10 +21,6 @@
 #define RETK_DISASM_FLAG_NONE         0u
 #define RETK_DISASM_FLAG_SKIP_INVALID (1u << 0)
 
-/* Upper bound on one decode request; each instruction consumes at least one
-   input byte, so this can never be hit by a well-formed small buffer. */
-#define RETK_DISASM_MAX_INSNS (1u << 20)
-
 typedef struct retk_decoder retk_decoder_t;
 
 retk_status_t retk_decoder_create(const retk_arch_descriptor_t *arch,
@@ -40,5 +36,9 @@ retk_status_t retk_disasm_buffer(const retk_arch_descriptor_t *arch,
                                  uint64_t base_va, uint32_t flags,
                                  retk_insn_t **out, size_t *out_count,
                                  uint64_t *out_error_va);
+retk_status_t retk_disasm_buffer_limited(
+    const retk_arch_descriptor_t *arch, const uint8_t *code, size_t len,
+    uint64_t base_va, size_t max_count, uint32_t flags, retk_insn_t **out,
+    size_t *out_count, uint64_t *out_error_va);
 
 #endif /* RETK_DISASM_INTERNAL_H */

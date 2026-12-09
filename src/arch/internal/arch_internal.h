@@ -16,7 +16,9 @@ typedef enum {
     RETK_ARCH_ID_X86 = 0,
     RETK_ARCH_ID_X86_64 = 1,
     RETK_ARCH_ID_AARCH64 = 2,
-    RETK_ARCH_ID_COUNT = 3
+    RETK_ARCH_ID_ARM = 3,
+    RETK_ARCH_ID_THUMB = 4,
+    RETK_ARCH_ID_COUNT = 5
 } retk_arch_id_t;
 
 /* Register ids are shared by the x86 and x86-64 descriptors so the IR stays
@@ -121,6 +123,26 @@ typedef enum {
 } retk_arm64_reg_id_t;
 
 typedef enum {
+    RETK_REG_ARM_R0 = 0x0200,
+    RETK_REG_ARM_R1,
+    RETK_REG_ARM_R2,
+    RETK_REG_ARM_R3,
+    RETK_REG_ARM_R4,
+    RETK_REG_ARM_R5,
+    RETK_REG_ARM_R6,
+    RETK_REG_ARM_R7,
+    RETK_REG_ARM_R8,
+    RETK_REG_ARM_R9,
+    RETK_REG_ARM_R10,
+    RETK_REG_ARM_R11,
+    RETK_REG_ARM_R12,
+    RETK_REG_ARM_SP,
+    RETK_REG_ARM_LR,
+    RETK_REG_ARM_PC,
+    RETK_REG_ARM_CPSR
+} retk_arm_reg_id_t;
+
+typedef enum {
     RETK_REG_CLASS_GPR = 0,
     RETK_REG_CLASS_VEC,
     RETK_REG_CLASS_FLAGS,
@@ -172,6 +194,8 @@ extern const size_t retk_x86_register_count;
 extern const retk_arch_descriptor_t retk_arch_x86;
 extern const retk_arch_descriptor_t retk_arch_x86_64;
 extern const retk_arch_descriptor_t retk_arch_arm64;
+extern const retk_arch_descriptor_t retk_arch_arm;
+extern const retk_arch_descriptor_t retk_arch_thumb;
 
 /* SLEIGH language id consumed by the decompiler sidecar (ADR-0015 §4.4).
    No .sla or .slaspec is ever read in this process. */

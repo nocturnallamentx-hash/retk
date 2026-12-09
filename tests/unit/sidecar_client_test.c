@@ -119,11 +119,31 @@ int main(void)
     retk_sidecar_result_free(&result);
     CHECK(result.pseudocode == NULL);
 
+    memset(&f, 0, sizeof(f));
+    f.client = c;
+    add_response(&f,
+        "{\"v\":1,\"id\":2,\"result\":{\"address\":\"0x401220\","
+        "\"name\":\"FUN_00401220\",\"engine\":\"retdec-range\","
+        "\"confidence\":0.4,\"pseudocode\":\"return 2;\"}}\n");
+    CHECK(retk_sidecar_decompile_range(c, "sha256:ab12", 0x401220u,
+                                       0x401200u, 0x401350u, &result) ==
+          RETK_OK);
+    CHECK(strstr(f.requests[0], "\"range\":{\"start\":\"0x401200\","
+                                  "\"end\":\"0x401350\"}") != NULL);
+    CHECK(result.has_range == 1 && result.range_start == 0x401200u &&
+          result.range_end == 0x401350u);
+    CHECK(result.engine != NULL && strcmp(result.engine, "retdec-range") == 0);
+    retk_sidecar_result_free(&result);
+    CHECK(retk_sidecar_decompile_range(c, "sha256:ab12", 0x401220u,
+                                       0x401350u, 0x401200u, &result) ==
+          RETK_E_INVALID_ARGUMENT);
+    CHECK(result.pseudocode == NULL && result.has_range == 0);
+
     memset(&result, 0, sizeof(result));
     memset(&f, 0, sizeof(f));
     f.client = c;
     add_response(&f,
-        "{\"v\":1,\"id\":2,\"error\":{\"code\":\"RETK_E_NOT_FOUND\","
+        "{\"v\":1,\"id\":3,\"error\":{\"code\":\"RETK_E_NOT_FOUND\","
         "\"message\":\"function not analyzed\"}}\n");
     CHECK(retk_sidecar_decompile(c, "sha256:ab12", 0x401300u, &result) ==
           RETK_E_NOT_FOUND);

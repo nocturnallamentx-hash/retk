@@ -175,11 +175,10 @@ retk_status_t retk_supervisor_start(retk_sidecar_supervisor_t *sup,
     return RETK_OK;
 }
 
-retk_status_t retk_supervisor_decompile(retk_sidecar_supervisor_t *sup,
-                                        const char *binary_id,
-                                        uint64_t address,
-                                        retk_sidecar_result_t *out,
-                                        uint64_t now_ms)
+static retk_status_t retk_supervisor_decompile_impl(
+    retk_sidecar_supervisor_t *sup, const char *binary_id, uint64_t address,
+    int has_range, uint64_t range_start, uint64_t range_end,
+    retk_sidecar_result_t *out, uint64_t now_ms)
 {
     retk_status_t st;
 
@@ -190,18 +189,48 @@ retk_status_t retk_supervisor_decompile(retk_sidecar_supervisor_t *sup,
     if (sup == NULL) {
         return RETK_E_INVALID_ARGUMENT;
     }
+    if (has_range &&
+        (range_start >= range_end ||
+         range_end - range_start > RETK_SIDECAR_MAX_RANGE_BYTES)) {
+        return RETK_E_INVALID_ARGUMENT;
+    }
     if (!sup->running) {
         st = retk_supervisor_start(sup, now_ms);
         if (st != RETK_OK) {
             return st;
         }
     }
-    st = retk_sidecar_session_decompile(&sup->session, binary_id, address,
-                                        out, now_ms);
+    if (has_range) {
+        st = retk_sidecar_session_decompile_range(
+            &sup->session, binary_id, address, range_start, range_end, out,
+            now_ms);
+    } else {
+        st = retk_sidecar_session_decompile(&sup->session, binary_id, address,
+                                            out, now_ms);
+    }
     if (st != RETK_OK && st != RETK_E_CANCELLED) {
         (void)fail(sup, now_ms);
     }
     return st;
+}
+
+retk_status_t retk_supervisor_decompile(retk_sidecar_supervisor_t *sup,
+                                        const char *binary_id,
+                                        uint64_t address,
+                                        retk_sidecar_result_t *out,
+                                        uint64_t now_ms)
+{
+    return retk_supervisor_decompile_impl(sup, binary_id, address, 0, 0u, 0u,
+                                          out, now_ms);
+}
+
+retk_status_t retk_supervisor_decompile_range(
+    retk_sidecar_supervisor_t *sup, const char *binary_id, uint64_t address,
+    uint64_t range_start, uint64_t range_end, retk_sidecar_result_t *out,
+    uint64_t now_ms)
+{
+    return retk_supervisor_decompile_impl(
+        sup, binary_id, address, 1, range_start, range_end, out, now_ms);
 }
 
 retk_status_t retk_supervisor_tick(retk_sidecar_supervisor_t *sup,

@@ -41,6 +41,20 @@ retk_add_test(debugger_test)
 retk_add_test(lane_b_inventory_test)
 retk_test_from_source_dir(lane_b_inventory_test)
 
+# --- CLI smoke tests -------------------------------------------------------
+if(TARGET retk)
+    add_test(NAME entropy_cli
+             COMMAND retk entropy $<TARGET_FILE:loader_test>)
+    set_tests_properties(entropy_cli PROPERTIES
+                         PASS_REGULAR_EXPRESSION "entropy=[0-9]")
+
+    add_test(NAME xrefs_cli
+             COMMAND retk xrefs ${CMAKE_SOURCE_DIR}/tests/fixtures/elf/mini.elf
+                     --count 64)
+    set_tests_properties(xrefs_cli PROPERTIES
+                         PASS_REGULAR_EXPRESSION "xrefs=[0-9]")
+endif()
+
 # --- Capstone-gated tests -------------------------------------------------
 if(RETK_HAVE_CAPSTONE)
     retk_add_test(disasm_capstone_test)

@@ -5,8 +5,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "retk/binary.h"
 #include "retk/status.h"
 #include "retk/types.h"
+
+#define RETK_DISASM_MAX_INSNS (1u << 20)
+#define RETK_DISASM_MAX_BUFFER_BYTES (16u * 1024u * 1024u)
+#define RETK_DISASM_MAX_BUFFER_INSNS (1u << 16)
 
 #ifdef __cplusplus
 extern "C" {
@@ -69,6 +74,14 @@ typedef struct {
     retk_operand_t operands[4];
 } retk_insn_t;
 
+#define RETK_DISASM_MNEMONIC_SIZE 32u
+#define RETK_DISASM_OPERAND_TEXT_SIZE 160u
+
+typedef struct {
+    char mnemonic[RETK_DISASM_MNEMONIC_SIZE];
+    char operand_text[RETK_DISASM_OPERAND_TEXT_SIZE];
+} retk_disasm_text_t;
+
 /* True when a disassembly backend is registered in this process. */
 int retk_disasm_available(void);
 
@@ -80,7 +93,22 @@ int retk_disasm_available(void);
 retk_status_t retk_disasm_range(retk_context_t *ctx, retk_binary_t *binary,
                                 uint64_t va, size_t count,
                                 retk_insn_t **out, size_t *out_count);
+retk_status_t retk_disasm_bytes(retk_context_t *ctx, retk_arch_t arch,
+                                const uint8_t *bytes, size_t byte_count,
+                                uint64_t va, size_t max_count,
+                                retk_insn_t **out, size_t *out_count);
+retk_status_t retk_disasm_bytes_endian(
+    retk_context_t *ctx, retk_arch_t arch, retk_endian_t endian,
+    const uint8_t *bytes, size_t byte_count, uint64_t va, size_t max_count,
+    retk_insn_t **out, size_t *out_count);
 void          retk_disasm_free(retk_insn_t *insns, size_t count);
+retk_status_t retk_disasm_format(retk_context_t *ctx, retk_binary_t *binary,
+                                 const retk_insn_t *insns, size_t count,
+                                 retk_disasm_text_t **out);
+retk_status_t retk_disasm_format_arch(retk_context_t *ctx, retk_arch_t arch,
+                                      const retk_insn_t *insns, size_t count,
+                                      retk_disasm_text_t **out);
+void          retk_disasm_format_free(retk_disasm_text_t *texts);
 
 #ifdef __cplusplus
 }

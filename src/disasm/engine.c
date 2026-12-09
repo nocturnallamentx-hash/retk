@@ -6,11 +6,10 @@
 /* retk_disasm_free belongs to the core (src/core/api.c); this TU only calls
    it on its failure path. */
 
-retk_status_t retk_disasm_buffer(const retk_arch_descriptor_t *arch,
-                                 const uint8_t *code, size_t len,
-                                 uint64_t base_va, uint32_t flags,
-                                 retk_insn_t **out, size_t *out_count,
-                                 uint64_t *out_error_va)
+retk_status_t retk_disasm_buffer_limited(
+    const retk_arch_descriptor_t *arch, const uint8_t *code, size_t len,
+    uint64_t base_va, size_t max_count, uint32_t flags, retk_insn_t **out,
+    size_t *out_count, uint64_t *out_error_va)
 {
     retk_decoder_t *decoder = NULL;
     retk_insn_t *insns = NULL;
@@ -19,7 +18,8 @@ retk_status_t retk_disasm_buffer(const retk_arch_descriptor_t *arch,
     size_t offset = 0;
     retk_status_t status;
 
-    if (out == NULL || out_count == NULL) {
+    if (out == NULL || out_count == NULL || max_count == 0u ||
+        max_count > (size_t)RETK_DISASM_MAX_INSNS) {
         return RETK_E_INVALID_ARGUMENT;
     }
     *out = NULL;
@@ -42,8 +42,7 @@ retk_status_t retk_disasm_buffer(const retk_arch_descriptor_t *arch,
         return status;
     }
 
-    capacity = len < (size_t)RETK_DISASM_MAX_INSNS
-                   ? len : (size_t)RETK_DISASM_MAX_INSNS;
+    capacity = len < max_count ? len : max_count;
     if (capacity > SIZE_MAX / sizeof(*insns)) {
         status = RETK_E_OUT_OF_MEMORY;
         goto fail;
@@ -54,7 +53,7 @@ retk_status_t retk_disasm_buffer(const retk_arch_descriptor_t *arch,
         goto fail;
     }
 
-    for (;;) {
+    while (count < max_count) {
         retk_insn_t decoded;
 
         if (offset >= len) {
@@ -64,13 +63,13 @@ retk_status_t retk_disasm_buffer(const retk_arch_descriptor_t *arch,
             retk_insn_t *grown;
             size_t new_capacity;
 
-            if (capacity >= (size_t)RETK_DISASM_MAX_INSNS) {
+            if (capacity >= max_count) {
                 status = RETK_E_UNSUPPORTED;
                 goto fail;
             }
             new_capacity = capacity * 2u;
-            if (new_capacity > (size_t)RETK_DISASM_MAX_INSNS) {
-                new_capacity = (size_t)RETK_DISASM_MAX_INSNS;
+            if (new_capacity > max_count) {
+                new_capacity = max_count;
             }
             if (new_capacity > SIZE_MAX / sizeof(*insns)) {
                 status = RETK_E_OUT_OF_MEMORY;
@@ -125,4 +124,15 @@ fail:
     *out = NULL;
     *out_count = 0;
     return status;
+}
+
+retk_status_t retk_disasm_buffer(const retk_arch_descriptor_t *arch,
+                                 const uint8_t *code, size_t len,
+                                 uint64_t base_va, uint32_t flags,
+                                 retk_insn_t **out, size_t *out_count,
+                                 uint64_t *out_error_va)
+{
+    return retk_disasm_buffer_limited(
+        arch, code, len, base_va, (size_t)RETK_DISASM_MAX_INSNS, flags, out,
+        out_count, out_error_va);
 }

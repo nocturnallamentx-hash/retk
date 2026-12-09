@@ -22,8 +22,16 @@ typedef enum {
     RETK_ARCH_UNKNOWN = 0,
     RETK_ARCH_X86,
     RETK_ARCH_X86_64,
-    RETK_ARCH_ARM64
+    RETK_ARCH_ARM64,
+    RETK_ARCH_ARM,
+    RETK_ARCH_THUMB
 } retk_arch_t;
+
+typedef enum {
+    RETK_ENDIAN_UNKNOWN = 0,
+    RETK_ENDIAN_LITTLE,
+    RETK_ENDIAN_BIG
+} retk_endian_t;
 
 /*
  * Symbol kinds as reported by the loader. RETK_SYMBOL_NOTYPE covers symbols
@@ -94,8 +102,8 @@ typedef struct {
 } retk_string_t;
 
 /*
- * Opens a binary read-only. The loader copies what it needs; the handle owns
- * its own buffers and never maps the target executable.
+ * Opens a binary read-only without executing it. File bytes are mapped as
+ * read-only data and remain available until retk_binary_close().
  *
  * Ownership: caller closes with retk_binary_close().
  */
@@ -104,9 +112,9 @@ retk_status_t retk_binary_open(retk_context_t *ctx, const char *path,
 void          retk_binary_close(retk_binary_t *binary);
 
 /*
- * Reads file-backed bytes for [va, va+len). The loader never maps the target
- * executable into this process; the data is served from the private copy made
- * at open time. `.bss` ranges are not backed by file data and report
+ * Reads file-backed bytes for [va, va+len). The loader never executes the
+ * target; the data is served from its read-only file mapping. `.bss` ranges
+ * are not backed by file data and report
  * RETK_E_NOT_FOUND.
  *
  * `*out_read` receives the number of bytes actually copied; a request that
@@ -128,7 +136,9 @@ const char   *retk_binary_path(const retk_binary_t *binary);
  * duplicates collapsed (a global definition wins over a local one).
  *
  * An index outside [0, count) returns RETK_E_NOT_FOUND; a NULL handle or
- * output buffer returns RETK_E_INVALID_ARGUMENT.
+ * output buffer returns RETK_E_INVALID_ARGUMENT. The first string count or
+ * lookup triggers string extraction; failures do not prevent opening or
+ * inspecting other binary metadata.
  */
 size_t        retk_binary_section_count(const retk_binary_t *binary);
 retk_status_t retk_binary_section_at(const retk_binary_t *binary, size_t index,
@@ -146,19 +156,24 @@ retk_status_t retk_binary_import_at(const retk_binary_t *binary, size_t index,
                                     retk_import_t *out);
 
 /*
- * String enumeration. Index outside [0, count) returns RETK_E_NOT_FOUND.
+ * String enumeration lazily scans file-backed non-executable segments.
+ * Index outside [0, count) returns RETK_E_NOT_FOUND.
  */
 size_t        retk_binary_string_count(const retk_binary_t *binary);
+retk_status_t retk_binary_prepare_strings(const retk_binary_t *binary);
 retk_status_t retk_binary_string_at(const retk_binary_t *binary, size_t index,
                                     retk_string_t *out);
 
 /*
- * SHA-256 of the file bytes as read at open time, lowercase hex, NUL
+ * SHA-256 of the mapped file bytes, lowercase hex, NUL
  * terminated. `out_size` must be at least RETK_SHA256_HEX_SIZE.
  */
 #define RETK_SHA256_HEX_SIZE 65u
 retk_status_t retk_binary_sha256(const retk_binary_t *binary, char *out_hex,
                                  size_t out_size);
+
+retk_status_t retk_binary_default_code_address(const retk_binary_t *binary,
+                                               uint64_t *out);
 
 #ifdef __cplusplus
 }

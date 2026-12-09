@@ -11,6 +11,7 @@
 #define RETK_SIDECAR_MAX_PSEUDO (1u << 20)
 #define RETK_SIDECAR_MAX_ID 128u
 #define RETK_SIDECAR_MAX_EVENTS 64u
+#define RETK_SIDECAR_MAX_RANGE_BYTES UINT64_C(0x10000000)
 
 /* The process/socket boundary stays outside this unit. A transport may be a
    Unix socket, a pipe or an in-memory fake; no Ghidra type crosses it. */
@@ -27,6 +28,9 @@ typedef struct {
     char *engine;
     double confidence;
     uint64_t address;
+    uint64_t range_start;
+    uint64_t range_end;
+    int has_range;
 } retk_sidecar_result_t;
 
 typedef struct retk_sidecar_client retk_sidecar_client_t;
@@ -43,6 +47,12 @@ retk_status_t retk_sidecar_cancel(retk_sidecar_client_t *client);
 retk_status_t retk_sidecar_decompile(retk_sidecar_client_t *client,
                                      const char *binary_id, uint64_t address,
                                      retk_sidecar_result_t *out);
+retk_status_t retk_sidecar_decompile_range(retk_sidecar_client_t *client,
+                                           const char *binary_id,
+                                           uint64_t address,
+                                           uint64_t range_start,
+                                           uint64_t range_end,
+                                           retk_sidecar_result_t *out);
 void retk_sidecar_result_free(retk_sidecar_result_t *result);
 retk_status_t retk_sidecar_session_open(retk_sidecar_client_t *client,
                                         int *protocol_version,
@@ -100,6 +110,10 @@ retk_status_t retk_sidecar_session_decompile(retk_sidecar_session_t *session,
                                              uint64_t address,
                                              retk_sidecar_result_t *out,
                                              uint64_t now_ms);
+retk_status_t retk_sidecar_session_decompile_range(
+    retk_sidecar_session_t *session, const char *binary_id, uint64_t address,
+    uint64_t range_start, uint64_t range_end, retk_sidecar_result_t *out,
+    uint64_t now_ms);
 retk_status_t retk_sidecar_session_tick(retk_sidecar_session_t *session,
                                         uint64_t now_ms);
 void retk_sidecar_session_close(retk_sidecar_session_t *session);

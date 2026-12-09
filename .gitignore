@@ -9,6 +9,8 @@ out/
 *.db-wal
 *.db-shm
 .cache/
+__pycache__/
+*.pyc
 compile_commands.json
 .vscode/
 .idea/

@@ -5,6 +5,8 @@
 #include "core/internal.h"
 #include "core/json_writer.h"
 #include "debug/internal/debug_internal.h"
+#include "retk/assemble.h"
+#include "retk/emulator.h"
 
 retk_status_t retk_capabilities_json(char *buf, size_t cap, size_t *used)
 {
@@ -27,6 +29,8 @@ retk_status_t retk_capabilities_json(char *buf, size_t cap, size_t *used)
     ok = ok && retk_json_string(&writer, "x86") == 0;
     ok = ok && retk_json_string(&writer, "x86_64") == 0;
     ok = ok && retk_json_string(&writer, "arm64") == 0;
+    ok = ok && retk_json_string(&writer, "arm") == 0;
+    ok = ok && retk_json_string(&writer, "thumb") == 0;
     ok = ok && retk_json_end_array(&writer) == 0;
 
     ok = ok && retk_json_key(&writer, "formats") == 0 &&
@@ -43,6 +47,10 @@ retk_status_t retk_capabilities_json(char *buf, size_t cap, size_t *used)
          retk_json_bool(&writer, retk_disasm_available()) == 0;
     ok = ok && retk_json_key(&writer, "debugger") == 0 &&
          retk_json_bool(&writer, retk_debugger_available()) == 0;
+    ok = ok && retk_json_key(&writer, "emulator") == 0 &&
+         retk_json_bool(&writer, retk_emulator_available()) == 0;
+    ok = ok && retk_json_key(&writer, "assembler") == 0 &&
+         retk_json_bool(&writer, retk_assembler_available()) == 0;
     ok = ok && retk_json_key(&writer, "decompiler") == 0 &&
          retk_json_bool(&writer, 0) == 0;
     ok = ok && retk_json_key(&writer, "agent") == 0 &&

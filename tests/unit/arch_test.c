@@ -52,7 +52,7 @@ int main(void)
 
     CHECK(retk_arch_lookup("x86_64") == x64);
     CHECK(retk_arch_lookup("x86") == x86);
-    CHECK(retk_arch_lookup("aarch64") == NULL);
+    CHECK(retk_arch_lookup("aarch64") != NULL);
     CHECK(retk_arch_lookup(NULL) == NULL);
     CHECK(retk_arch_get((retk_arch_id_t)99) == NULL);
     CHECK(retk_arch_capstone_arch(NULL) == NULL);

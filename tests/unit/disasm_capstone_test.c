@@ -51,10 +51,17 @@ int main(void)
 {
     const retk_arch_descriptor_t *x64 = retk_arch_get(RETK_ARCH_ID_X86_64);
     const retk_arch_descriptor_t *x86 = retk_arch_get(RETK_ARCH_ID_X86);
+    const retk_arch_descriptor_t *arm = retk_arch_get(RETK_ARCH_ID_ARM);
+    const retk_arch_descriptor_t *arm64 = retk_arch_get(RETK_ARCH_ID_AARCH64);
+    retk_arch_descriptor_t arm_be;
     uint8_t code[16];
     uint8_t bad[2] = { 0x06, 0x06 };
     uint8_t x86_code[3] = { 0x55, 0x89, 0xe5 };
+    uint8_t arm_be_code[4] = { 0xe3, 0xa0, 0x00, 0x01 };
+    uint8_t arm64_add_code[4] = { 0x00, 0x04, 0x00, 0x91 };
     retk_insn_t *insns = NULL;
+    retk_context_t *ctx = NULL;
+    retk_config_t config;
     size_t count = 0;
     uint64_t error_va = 0;
     retk_status_t status;
@@ -68,6 +75,8 @@ int main(void)
 
     CHECK(x64 != NULL);
     CHECK(x86 != NULL);
+    CHECK(arm != NULL);
+    CHECK(arm64 != NULL);
     CHECK(load_fixture(code, sizeof(code)) == 1);
     CHECK(fnv1a(code, sizeof(code)) == PROLOGUE_FNV1A);
 
@@ -141,6 +150,27 @@ int main(void)
     CHECK(insns[1].operands[1].reg_id == RETK_REG_X86_RSP);
     retk_disasm_free(insns, count);
 
+    arm_be = *arm;
+    arm_be.little_endian = 0;
+    status = retk_disasm_buffer(&arm_be, arm_be_code, sizeof(arm_be_code),
+                                0x1000u, RETK_DISASM_FLAG_NONE, &insns,
+                                &count, &error_va);
+    CHECK(status == RETK_OK);
+    CHECK(count == 1u);
+    CHECK(insns[0].opcode == RETK_OP_MOV);
+    CHECK(insns[0].operands[0].reg_id == RETK_REG_ARM_R0);
+    CHECK(insns[0].operands[1].imm == 1);
+    retk_disasm_free(insns, count);
+
+    status = retk_disasm_buffer(arm64, arm64_add_code,
+                                sizeof(arm64_add_code), 0x2000u,
+                                RETK_DISASM_FLAG_NONE, &insns, &count,
+                                &error_va);
+    CHECK(status == RETK_OK);
+    CHECK(count == 1u);
+    CHECK(insns[0].opcode == RETK_OP_ADD);
+    retk_disasm_free(insns, count);
+
     status = retk_disasm_buffer(x64, code, sizeof(code), 0u,
                                 RETK_DISASM_FLAG_NONE, NULL, &count, NULL);
     CHECK(status == RETK_E_INVALID_ARGUMENT);
@@ -148,6 +178,18 @@ int main(void)
                                 RETK_DISASM_FLAG_NONE, &insns, &count, NULL);
     CHECK(status == RETK_E_ARCH);
     CHECK(insns == NULL && count == 0u);
+
+    memset(&config, 0, sizeof(config));
+    config.struct_size = sizeof(config);
+    CHECK(retk_initialize(&config, &ctx) == RETK_OK);
+    status = retk_disasm_bytes_endian(
+        ctx, RETK_ARCH_ARM, RETK_ENDIAN_BIG, arm_be_code,
+        sizeof(arm_be_code), 0x1000u, 1u, &insns, &count);
+    CHECK(status == RETK_OK);
+    CHECK(count == 1u);
+    CHECK(insns[0].opcode == RETK_OP_MOV);
+    retk_disasm_free(insns, count);
+    retk_shutdown(ctx);
 
     puts("disasm_capstone_test: ok");
     return 0;

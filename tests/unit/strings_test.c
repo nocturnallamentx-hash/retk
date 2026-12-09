@@ -68,7 +68,7 @@ static void retk_build_elf_strings(uint8_t *buffer, size_t size)
     retk_put16(buffer + 62, 0);
 
     retk_put32(buffer + 64, 1); /* PT_LOAD */
-    retk_put32(buffer + 68, 5);
+    retk_put32(buffer + 68, 4);
     retk_put64(buffer + 72, RETK_STR_ELF_CODE_OFFSET);
     retk_put64(buffer + 80, 0x400000u);
     retk_put64(buffer + 88, 0x400000u);

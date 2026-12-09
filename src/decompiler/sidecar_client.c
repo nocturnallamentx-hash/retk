@@ -267,9 +267,10 @@ static retk_status_t request(retk_sidecar_client_t *client,
     return RETK_E_TIMEOUT;
 }
 
-retk_status_t retk_sidecar_decompile(retk_sidecar_client_t *client,
-                                     const char *binary_id, uint64_t address,
-                                     retk_sidecar_result_t *out)
+static retk_status_t retk_sidecar_decompile_impl(
+    retk_sidecar_client_t *client, const char *binary_id, uint64_t address,
+    int has_range, uint64_t range_start, uint64_t range_end,
+    retk_sidecar_result_t *out)
 {
     char *line;
     char params[256];
@@ -285,12 +286,24 @@ retk_status_t retk_sidecar_decompile(retk_sidecar_client_t *client,
     }
     memset(out, 0, sizeof(*out));
     if (client == NULL || binary_id == NULL ||
-        strlen(binary_id) > RETK_SIDECAR_MAX_ID) {
+        strlen(binary_id) > RETK_SIDECAR_MAX_ID ||
+        (has_range && (range_start >= range_end ||
+                       range_end - range_start >
+                           RETK_SIDECAR_MAX_RANGE_BYTES))) {
         return RETK_E_INVALID_ARGUMENT;
     }
-    n = snprintf(params, sizeof(params),
-                 "{\"binary\":\"%s\",\"address\":\"0x%llx\"}",
-                 binary_id, (unsigned long long)address);
+    if (has_range) {
+        n = snprintf(
+            params, sizeof(params),
+            "{\"binary\":\"%s\",\"address\":\"0x%llx\","
+            "\"range\":{\"start\":\"0x%llx\",\"end\":\"0x%llx\"}}",
+            binary_id, (unsigned long long)address,
+            (unsigned long long)range_start, (unsigned long long)range_end);
+    } else {
+        n = snprintf(params, sizeof(params),
+                     "{\"binary\":\"%s\",\"address\":\"0x%llx\"}",
+                     binary_id, (unsigned long long)address);
+    }
     if (n < 0 || (size_t)n >= sizeof(params)) {
         return RETK_E_INVALID_ARGUMENT;
     }
@@ -337,6 +350,9 @@ retk_status_t retk_sidecar_decompile(retk_sidecar_client_t *client,
     out->engine = copy_string(engine);
     out->confidence = confidence;
     out->address = result_address;
+    out->range_start = range_start;
+    out->range_end = range_end;
+    out->has_range = has_range;
     if (out->name == NULL || out->engine == NULL) {
         retk_sidecar_result_free(out);
         free(line);
@@ -344,6 +360,25 @@ retk_status_t retk_sidecar_decompile(retk_sidecar_client_t *client,
     }
     free(line);
     return RETK_OK;
+}
+
+retk_status_t retk_sidecar_decompile(retk_sidecar_client_t *client,
+                                     const char *binary_id, uint64_t address,
+                                     retk_sidecar_result_t *out)
+{
+    return retk_sidecar_decompile_impl(client, binary_id, address, 0, 0u, 0u,
+                                       out);
+}
+
+retk_status_t retk_sidecar_decompile_range(retk_sidecar_client_t *client,
+                                           const char *binary_id,
+                                           uint64_t address,
+                                           uint64_t range_start,
+                                           uint64_t range_end,
+                                           retk_sidecar_result_t *out)
+{
+    return retk_sidecar_decompile_impl(client, binary_id, address, 1,
+                                       range_start, range_end, out);
 }
 
 retk_status_t retk_sidecar_session_open(retk_sidecar_client_t *client,
