@@ -1,32 +1,32 @@
 Architectures: amd64 arm64
 Codename: bookworm
 Components: main
-Date: Wed, 09 Dec 2026 06:20:33 +0000
+Date: Wed, 09 Dec 2026 21:40:20 +0000
 Description: RETK packages for bookworm
 Label: RETK
 Origin: RETK
 Suite: bookworm
 MD5Sum:
- 30e56b89aa918abebc8592120ff8fabf              182 Release
- ac266d66db0d575a9f611f0554b183b2              711 main/binary-amd64/Packages
- 56b267ef71597e96847ead21c180a2a6              504 main/binary-amd64/Packages.gz
- 4e3067b08f6a48cfc2987c4c6c03d5c8              711 main/binary-arm64/Packages
- e86538d939aecfefe592a292a29b5056              506 main/binary-arm64/Packages.gz
+ 134c71e255f4152ba2ca95366e30b7a4              182 Release
+ 1458cf1613989b76ef7aa2969761a330             1422 main/binary-amd64/Packages
+ ff232418c7f86bd03cc839599f99ab26              701 main/binary-amd64/Packages.gz
+ 42890dfe120f73e4b29d80b1c78d1ee0             1422 main/binary-arm64/Packages
+ 5257719b025f116234fa8b140a70fe34              705 main/binary-arm64/Packages.gz
 SHA1:
- c3c9eaec34121b0c0dd9ceabbc019b20c57b52b4              182 Release
- c659a8796498f0110c6c3e610065a38e0b98c9dc              711 main/binary-amd64/Packages
- 940ee8be4aeda8eaf7f82a897ecd08bf42643e24              504 main/binary-amd64/Packages.gz
- 456cefd527449d3e7345e5edf9f1c7e9da417fd2              711 main/binary-arm64/Packages
- a4d34bbe1333fb22d8348d20e27395e48a45bdf7              506 main/binary-arm64/Packages.gz
+ 27efa32abb184a0688537711dc1b69bbc6eb6a82              182 Release
+ fb087a3781b4a803f4501b0830c96aab7c1807cd             1422 main/binary-amd64/Packages
+ 9ad143113d33c81684d35d9a69e477a162b3be36              701 main/binary-amd64/Packages.gz
+ 710ca7350a204f60e85f56e419c0c29b23352e11             1422 main/binary-arm64/Packages
+ 99e2086c33447e1517fe0bb41d02098dc51c446d              705 main/binary-arm64/Packages.gz
 SHA256:
- c752d2f2eb1568ce77ebd83020829e57edf13f01ed9e92aadb259596217ed3fa              182 Release
- 79427f65daf1d532b55ca82ac8076e4345d3a10b1ff4c6370a4de8a2d3a946eb              711 main/binary-amd64/Packages
- 7c554f4a64358ff84ae0c031185d45b63709f0295be200af1eb757a6ed33fc6e              504 main/binary-amd64/Packages.gz
- 627485cdd603d91552ec5ede64ed4eff86635dcbe83cc74c19f0dcc7517f34bd              711 main/binary-arm64/Packages
- aea2deb5c575433986a8c9cb795cb36c4350515b64dfce1999c918ced2db536f              506 main/binary-arm64/Packages.gz
+ 60c7851484e8bf43721cd87063a7cbf4968aee150d712610b48b0c07706bf9ca              182 Release
+ 189aa8d9e3f5a84bb97dda7dfbd7e3e10ad833ab4f01f0e8aaa4cc73d2c000a2             1422 main/binary-amd64/Packages
+ 28d8858dcfd2db5cc1442998ade43d0e2ae92b7f969ebbcb914a8c059d596ef4              701 main/binary-amd64/Packages.gz
+ ef6f86282104a7a6979a10b50766b8ef06fa81ccdef5234b69c21761691059ee             1422 main/binary-arm64/Packages
+ e460a26cece1c7454908a177a299a60ba80e68f965ef802d3d6fec6215bc224f              705 main/binary-arm64/Packages.gz
 SHA512:
- cccb8df36e31ada4535a6fe1c3de8e6f0eab9bc67354c8d76f349d989f0cf372966606083b5dbb85eeec6bba453545a0bb4abd26aa78d10a1da09f3855421bd5              182 Release
- 47b3bd0cab3f9564de0547a2e9e1f05701eed717575a39aded79058134b69b363ba5cc0b12093f0f02212604e1202e2c721daaeda6d3bacc38471715221d5b2b              711 main/binary-amd64/Packages
- 10cff303bd3c15c707451f4c81097b70ffce54965397d97e98237f5c6eebb34a33c0b023c4654d3224138b36a8154838a9e55937de3563727243ca3d35b6083a              504 main/binary-amd64/Packages.gz
- 1e8a26dcf817c23259ac83808746b3a77076914effd995f59befa5d0975a856e4b496b439e42e19b5dc3c43a4f70752a42acdc90c6eb611f5eb1bfa4e21afe55              711 main/binary-arm64/Packages
- 41da555f5c23d8d294e7869fef2286ff4287626dedf204879538d8ff241d5e7614f0d476aac860da444e90f0577cc263fafd45758bb53e93ebf2fc6d1625d480              506 main/binary-arm64/Packages.gz
+ 4fc2a9bc831f4a496df886d5a5d444682f35d9572c33366fd1a53c975232910170f3ab163bacc4f0be086ad80eb354db2bee64dc03d047680cbb01185c7dc339              182 Release
+ 772b5c72d919201ab85a7245ddf3f080962a3e771022101f2ca4c30d82aa24e6ed30ac0a5bad32e21feeb8f8984b6bc18164b3f8d6a3db96f18772d0159ffc9c             1422 main/binary-amd64/Packages
+ 46e700348ff8910069e5518d4635dbad01bf87c7fbbf513c9de20dc3dcdcdd91bba5b46de9bb0642eb66ddd5fbbf05ab8f3dece72b7906f163638ea99edb76da              701 main/binary-amd64/Packages.gz
+ 3285b1b43dbe114d029f3fc1d4d281770cbd76f4e4f1385b62c5549f0b0e7f7839ce4429731c91fb2ca1bfb8e813da75a23b496363cc1930213741b166f52f01             1422 main/binary-arm64/Packages
+ 63db198052990f07e478790d17d392616df7209c1840f4406efa365c118988082c6476013783eef4f3c91c87540cdafc4421d788734329b7f34efa3204e3daf2              705 main/binary-arm64/Packages.gz
