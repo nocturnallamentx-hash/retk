@@ -19,7 +19,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build pkg-config \
-            libcapstone-dev rpm
+            libcapstone-dev dpkg-dev rpm
       - name: configure
         run: >
           cmake -S . -B build -G Ninja

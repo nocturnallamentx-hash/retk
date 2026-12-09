@@ -2,7 +2,7 @@ class Retk < Formula
   desc "Modular reverse-engineering toolkit for ELF and PE binaries"
   homepage "https://github.com/nocturnallamentx-hash/retk"
   url "https://github.com/nocturnallamentx-hash/retk/releases/download/v0.1.0/retk-0.1.0.tar.gz"
-  sha256 "82bf74478a8704791e9bb51e6b01999b5e8db84636ae97374be0bad4649e1d48"
+  sha256 "REPLACE_WITH_RELEASE_SHA256"
   license "Apache-2.0"
   head "https://github.com/nocturnallamentx-hash/retk.git", branch: "main"
 

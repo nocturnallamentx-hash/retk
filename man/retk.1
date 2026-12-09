@@ -1,0 +1,122 @@
+.TH RETK 1 "2026-12-08" "retk 0.1.0" "User Commands"
+.SH NAME
+retk \- modular reverse-engineering toolkit for ELF and PE binaries
+.SH SYNOPSIS
+.B retk
+.I command
+.RI [ options ]
+.SH DESCRIPTION
+.B retk
+loads ELF and PE binaries without executing them and exposes sections,
+symbols, imports, printable strings, SHA-256 hashes, disassembly and an
+analysis agent. It also speaks the Model Context Protocol (MCP) over stdio
+so AI clients can call the same engine as tools.
+.PP
+The loader never maps the target executable into the RETK process; it copies
+the file bytes it needs and serves reads from that private copy.
+.SH COMMANDS
+.TP
+.B caps
+Print the capability document: version, ABI, supported architectures and
+formats, and which engines are active in this build. Flags are honest:
+a subsystem that cannot run reports
+.BR false .
+.TP
+.B disasm \fIbinary\fR [\-\-count \fIN\fR]
+Decode up to
+.I N
+instructions (default 128) from the entry point using the Capstone backend.
+.TP
+.B analyze \fIbinary\fR [\-\-json \fIpath\fR]
+Run the analysis agent and print its JSON report. With
+.B \-\-json
+the report is written to
+.I path
+instead of standard output.
+.TP
+.B project \fIcreate|open|status\fR [\fIargs\fR]
+Project database commands. Persistence is not implemented in 0.1.0 and
+reports
+.BR unsupported .
+.TP
+.B mcp serve
+Run the MCP server. JSON-RPC 2.0 messages are read from standard input and
+written to standard output, one message per line. Diagnostics go to standard
+error only.
+.TP
+.B mcp install [\-\-client \fIid\fR] [\-\-all] [\-\-local] [\-\-dry\-run] [\-\-json] [\-\-exec \fIpath\fR]
+Detect installed AI clients and merge a
+.B retk
+stdio server entry into their configuration. Existing keys are preserved, a
+.B .retk.bak
+backup is written when the file already exists, and an unparseable
+configuration is never overwritten.
+.B \-\-all
+targets every known client;
+.B \-\-local
+writes project-scope files;
+.B \-\-dry\-run
+reports without writing.
+.TP
+.B mcp status [\-\-client \fIid\fR] [\-\-local] [\-\-json]
+Show each known client, whether it was detected, whether
+.B retk
+is installed, and the configuration path.
+.SH OPTIONS
+.TP
+.B \-\-version
+Print the version and ABI, then exit.
+.TP
+.B \-\-help
+Print usage, then exit.
+.SH FILES
+.TP
+.I ~/.config/opencode/opencode.json
+OpenCode configuration used by
+.BR "retk mcp install" .
+.TP
+.I ~/.agents/mcp.json
+Codebuff configuration.
+.TP
+.I ~/.claude.json
+Claude Code user configuration.
+.TP
+.I ~/.cursor/mcp.json
+Cursor configuration.
+.TP
+.I ~/.gemini/settings.json
+Gemini CLI configuration.
+.TP
+.I ~/.continue/config.json
+Continue configuration.
+.PP
+VS Code, Zed, Windsurf and Cline use their own platform-specific paths; run
+.B retk mcp status
+to see the resolved locations.
+.SH ENVIRONMENT
+.TP
+.B HOME
+.PD 0
+.TP
+.B USERPROFILE
+Home directory used to expand configuration paths.
+.TP
+.B APPDATA
+Windows roaming application data directory.
+.TP
+.B PATH
+Searched for client executables during detection.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Usage error.
+.TP
+.B 2
+Runtime failure.
+.SH SEE ALSO
+.BR objdump (1),
+.BR readelf (1),
+.BR nm (1)

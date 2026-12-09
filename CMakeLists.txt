@@ -176,7 +176,7 @@ install(TARGETS retk_core
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY include/retk DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-install(FILES docs/retk.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1)
+install(FILES man/retk.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1)
 
 # Static core: pkg-config is how a source consumer learns the private link
 # set (capstone, threads, dl) without hard-coding it.
@@ -207,7 +207,8 @@ if(TAR_EXECUTABLE)
                     ERROR_QUIET OUTPUT_STRIP_TRAILING_WHITESPACE)
     if(RETK_TAR_VERSION MATCHES "^GNU tar")
         set(RETK_TAR_REPRO_FLAGS
-            --sort=name --mtime=@0 --nocturnallamentx-hash=0 --group=0 --numeric-nocturnallamentx-hash --format=gnu)
+            --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner
+            --format=gnu --transform "s,^,${RETK_DIST_NAME}/,")
     else()
         # bsdtar on the Windows dev host lacks --sort; releases are cut on
         # Linux CI, where this block picks the reproducible flags.
@@ -222,7 +223,7 @@ if(TAR_EXECUTABLE)
         COMMAND "${TAR_EXECUTABLE}" ${RETK_TAR_REPRO_FLAGS}
                 -czf ${CMAKE_BINARY_DIR}/dist/${RETK_DIST_NAME}.tar.gz
                 CMakeLists.txt CMakePresets.json LICENSE README.md cmake
-                include scripts src tests docs
+                include scripts src tests man debian packaging .github
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
         COMMENT "source tarball ${RETK_DIST_NAME}.tar.gz"
         VERBATIM)
