@@ -117,6 +117,21 @@ Tools: `retk_capabilities`, `retk_info`, `retk_sections`, `retk_symbols`,
 
 ## Installation and packaging
 
+Ubuntu 24.04, Ubuntu 22.04 and Debian 12 install from the signed repository:
+
+```bash
+curl -fsSL https://nocturnallamentx-hash.github.io/retk/retk-archive-keyring.asc \
+  | sudo gpg --dearmor -o /usr/share/keyrings/retk.gpg
+echo "deb [signed-by=/usr/share/keyrings/retk.gpg] https://nocturnallamentx-hash.github.io/retk noble main" \
+  | sudo tee /etc/apt/sources.list.d/retk.list
+sudo apt update
+sudo apt install retk
+```
+
+Use `jammy` or `bookworm` instead of `noble` on those releases.
+
+Build from source and install into a prefix:
+
 ```bash
 cmake --install build --prefix /usr/local
 cmake --build build --target dist

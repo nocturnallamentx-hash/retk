@@ -1,0 +1,165 @@
+name: apt-repo
+
+# Builds one .deb per distribution suite, signs the repository metadata and
+# publishes the result to the gh-pages branch. Pages then serves
+# https://nocturnallamentx-hash.github.io/retk, which is what apt consumes.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: apt-repo
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ matrix.suite }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: noble,    image: ubuntu:24.04, arch: amd64, runner: ubuntu-24.04 }
+          - { suite: noble,    image: ubuntu:24.04, arch: arm64, runner: ubuntu-24.04-arm }
+          - { suite: jammy,    image: ubuntu:22.04, arch: amd64, runner: ubuntu-24.04 }
+          - { suite: jammy,    image: ubuntu:22.04, arch: arm64, runner: ubuntu-24.04-arm }
+          - { suite: bookworm, image: debian:12,    arch: amd64, runner: ubuntu-24.04 }
+          - { suite: bookworm, image: debian:12,    arch: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - name: dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config libcapstone-dev \
+            git ca-certificates dpkg-dev
+      - uses: actions/checkout@v4
+      - name: configure
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DRETK_WERROR=OFF
+      - name: build and test
+        run: |
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+      - name: package
+        run: cd build && cpack -G DEB
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.suite }}-${{ matrix.arch }}
+          path: build/*.deb
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: debs
+      - name: sort packages by suite
+        run: |
+          mkdir -p packages
+          for dir in debs/deb-*; do
+            name=$(basename "$dir")
+            suite=${name#deb-}
+            suite=${suite%-amd64}
+            suite=${suite%-arm64}
+            mkdir -p "packages/$suite"
+            cp "$dir"/*.deb "packages/$suite/"
+          done
+          find packages -name '*.deb' | sort
+      - name: check out the published branch
+        run: |
+          git config --global user.name "retk release bot"
+          git config --global user.email "nocturnal.lamentx@gmail.com"
+          url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git clone --depth 1 --branch gh-pages "$url" site 2>/dev/null; then
+            echo "reusing the existing gh-pages branch"
+          else
+            mkdir -p site
+            git -C site init -q -b gh-pages
+            git -C site remote add origin "$url"
+            echo "creating the gh-pages branch"
+          fi
+      - name: import the signing key
+        env:
+          APT_GPG_KEY: ${{ secrets.APT_GPG_KEY }}
+        run: |
+          if [ -z "${APT_GPG_KEY:-}" ]; then
+            echo "::error::the repository secret APT_GPG_KEY is not set"
+            exit 1
+          fi
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -p "$GNUPGHOME"
+          chmod 700 "$GNUPGHOME"
+          printf '%s\n' "$APT_GPG_KEY" | gpg --batch --import
+          gpg --list-secret-keys --with-colons | grep -q '^sec:'
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+      - name: stage packages
+        run: bash scripts/apt-repo.sh stage packages site
+      - name: index and sign
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils
+          cp packaging/apt/retk-archive-keyring.asc site/
+          cp packaging/apt/retk-archive-keyring.pgp site/
+          : > site/.nojekyll
+          bash scripts/apt-repo.sh index site
+          find site/dists -name InRelease | sort
+      - name: publish
+        run: |
+          git -C site add -A
+          git -C site commit -q -m "apt repository: retk ${{ github.ref_name }}"
+          git -C site push origin gh-pages
+      - name: enable pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/${{ github.repository }}/pages" \
+            -f 'source[branch]=gh-pages' -f 'source[path]=/' >/dev/null || true
+
+  verify:
+    needs: publish
+    name: install via apt (${{ matrix.suite }})
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: noble,    image: ubuntu:24.04, runner: ubuntu-24.04 }
+          - { suite: jammy,    image: ubuntu:22.04, runner: ubuntu-24.04 }
+          - { suite: bookworm, image: debian:12,    runner: ubuntu-24.04 }
+    steps:
+      - name: tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl gnupg
+      - name: install retk from the public repository
+        run: |
+          set -eu
+          base="https://nocturnallamentx-hash.github.io/retk"
+          for attempt in $(seq 1 40); do
+            if curl -fsS "$base/dists/${{ matrix.suite }}/InRelease" -o /tmp/InRelease; then
+              echo "repository reachable after $attempt attempt(s)"
+              break
+            fi
+            sleep 15
+          done
+          test -s /tmp/InRelease
+          curl -fsS "$base/retk-archive-keyring.asc" -o /usr/share/keyrings/retk.asc
+          gpg --dearmor < /usr/share/keyrings/retk.asc > /usr/share/keyrings/retk.gpg
+          echo "deb [signed-by=/usr/share/keyrings/retk.gpg] $base ${{ matrix.suite }} main" \
+            > /etc/apt/sources.list.d/retk.list
+          apt-get update
+          apt-get install -y retk
+          retk --version
+          retk caps

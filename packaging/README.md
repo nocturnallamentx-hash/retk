@@ -41,6 +41,7 @@ installs the same layout: `bin/retk`, `lib/libretk_core.a`, `include/retk/`,
 
 | Channel | Packaging source | Published by | Typical lead time |
 | --- | --- | --- | --- |
+| GitHub Pages apt repository | `packaging/apt/` | CI on release | minutes |
 | Ubuntu PPA | `debian/` | maintainer | hours |
 | Debian unstable | `debian/` | Debian sponsor | 1–6 months |
 | Self-hosted apt repository | `cpack -G DEB` + `aptly` | maintainer | hours |
@@ -60,6 +61,36 @@ release asset. If the asset is regenerated, refresh it with `updpkgsums`
 (Arch), the package recipe (Termux) or the formula (Homebrew).
 
 ## Debian and Ubuntu
+
+### The hosted repository
+
+`.github/workflows/apt-repo.yml` builds a package inside each target
+distribution, signs the metadata and pushes the tree to the `gh-pages`
+branch. GitHub Pages serves it over HTTPS, so users add one source and one
+key:
+
+```bash
+curl -fsSL https://nocturnallamentx-hash.github.io/retk/retk-archive-keyring.asc \
+  | sudo gpg --dearmor -o /usr/share/keyrings/retk.gpg
+echo "deb [signed-by=/usr/share/keyrings/retk.gpg] https://nocturnallamentx-hash.github.io/retk noble main" \
+  | sudo tee /etc/apt/sources.list.d/retk.list
+sudo apt update
+sudo apt install retk
+```
+
+Replace `noble` with `jammy` on Ubuntu 22.04 or `bookworm` on Debian 12.
+Packages are built on the matching distribution, so the declared `libc6` and
+`libcapstone4` versions always exist on the suite. See
+[`apt/README.md`](apt/README.md) for the suite matrix, the signing key and the
+key rotation procedure.
+
+The workflow needs one repository secret, `APT_GPG_KEY`, holding the armored
+private signing key. The public half is committed as
+`packaging/apt/retk-archive-keyring.asc`.
+
+To serve the same tree from your own domain, copy the `gh-pages` branch to a
+web root and keep the path layout; nothing in the metadata is specific to
+GitHub Pages.
 
 ### PPA
 
