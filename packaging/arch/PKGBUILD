@@ -13,7 +13,7 @@ source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgv
 # Run `updpkgsums` after the tag exists, then `makepkg --printsrcinfo > .SRCINFO`
 # before pushing to AUR. A PKGBUILD with SKIP is accepted by makepkg but is
 # rejected by review for a public package.
-sha256sums=('6610181b7a7800cfaf45b5b191835bc87432933bf3e4c26cc12786f2cea7df11')
+sha256sums=('071e0c3a38baa99733bbc0fa1a34c5f403fe87c0e0a215c1c712f6fd090b81a4')
 
 build() {
     cmake -S "$pkgname-$pkgver" -B build -G Ninja \
