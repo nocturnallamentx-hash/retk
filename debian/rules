@@ -1,0 +1,5 @@
+#!/usr/bin/make -f
+# distro builds keep warnings visible but do not turn them into a build
+# blocker: a new GCC is not a source regression. CI runs RETK_WERROR=ON.
+%:
+	dh $@

@@ -1,0 +1,6 @@
+* text=auto
+
+# Shell scripts and Debian maintainer scripts must keep LF on checkout.
+*.sh text eol=lf
+debian/rules text eol=lf
+packaging/termux/build.sh text eol=lf

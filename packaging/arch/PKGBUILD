@@ -1,0 +1,33 @@
+# Maintainer: nocturnallamentx-hash <nocturnal.lamentx@gmail.com>
+pkgname=retk
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Modular reverse-engineering toolkit for ELF and PE binaries"
+arch=('x86_64' 'aarch64')
+url="https://github.com/nocturnallamentx-hash/retk"
+license=('Apache-2.0')
+depends=('capstone')
+makedepends=('cmake' 'ninja')
+checkdepends=()
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+# Run `updpkgsums` after the tag exists, then `makepkg --printsrcinfo > .SRCINFO`
+# before pushing to AUR. A PKGBUILD with SKIP is accepted by makepkg but is
+# rejected by review for a public package.
+sha256sums=('SKIP')
+
+build() {
+    cmake -S "$pkgname-$pkgver" -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_INSTALL_LIBDIR=lib \
+        -DRETK_WERROR=OFF
+    cmake --build build
+}
+
+check() {
+    ctest --test-dir build --output-on-failure
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+}

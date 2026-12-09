@@ -1,0 +1,3 @@
+version=4
+opts=filenamemangle=s/.+\/v?(\d\S*)\.tar\.gz/retk-$1.tar.gz/ \
+  https://github.com/nocturnallamentx-hash/retk/tags .*/v?(\d\S*)\.tar\.gz

@@ -1,0 +1,29 @@
+# Maintainer: nocturnallamentx-hash <nocturnal.lamentx@gmail.com>
+pkgname=retk
+pkgver=0.1.0
+pkgrel=0
+pkgdesc="Modular reverse-engineering toolkit for ELF and PE binaries"
+url="https://github.com/nocturnallamentx-hash/retk"
+arch="all"
+license="Apache-2.0"
+makedepends="cmake ninja pkgconf capstone-dev"
+depends="capstone"
+source="$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+builddir="$srcdir/retk-$pkgver"
+
+build() {
+	cmake -S "$builddir" -B build -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_LIBDIR=lib \
+		-DRETK_WERROR=OFF
+	cmake --build build
+}
+
+check() {
+	ctest --test-dir build --output-on-failure
+}
+
+package() {
+	DESTDIR="$pkgdir" cmake --install build
+}

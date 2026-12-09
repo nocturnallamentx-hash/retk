@@ -1,0 +1,16 @@
+bin/retk
+include/retk/binary.h
+include/retk/disasm.h
+include/retk/error.h
+include/retk/event.h
+include/retk/job.h
+include/retk/log.h
+include/retk/plugin.h
+include/retk/project.h
+include/retk/retk.h
+include/retk/status.h
+include/retk/types.h
+include/retk/version.h
+lib/libretk_core.a
+lib/pkgconfig/retk_core.pc
+share/man/man1/retk.1

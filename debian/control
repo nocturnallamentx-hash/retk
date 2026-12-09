@@ -1,0 +1,26 @@
+Source: retk
+Section: devel
+Priority: optional
+Maintainer: nocturnallamentx-hash <nocturnal.lamentx@gmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ cmake (>= 3.20),
+ ninja-build,
+ pkg-config,
+ libcapstone-dev,
+Standards-Version: 4.6.2
+Homepage: https://github.com/nocturnallamentx-hash/retk
+Rules-Requires-Root: no
+Vcs-Git: https://github.com/nocturnallamentx-hash/retk.git
+Vcs-Browser: https://github.com/nocturnallamentx-hash/retk
+
+Package: retk
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: modular reverse-engineering toolkit for ELF and PE binaries
+ RETK loads ELF and PE binaries without executing them and exposes
+ sections, symbols, imports, printable strings, SHA-256 hashes,
+ disassembly and an analysis agent through a small C API and a CLI.
+ .
+ It also speaks the Model Context Protocol over stdio, so AI clients
+ can call the same engine as tools.
