@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,6 +10,42 @@
 
 #define RETK_ANALYZE_JSON_CAP (64u * 1024u)
 #define RETK_ANALYZE_DEFAULT_COUNT 128u
+#define RETK_ANALYZE_MAX_COUNT RETK_DISASM_MAX_INSNS
+
+static int retk_analyze_parse_count(const char *text, size_t *out)
+{
+    char *end = NULL;
+    unsigned long value;
+
+    if (text == NULL || out == NULL) {
+        return 0;
+    }
+    errno = 0;
+    value = strtoul(text, &end, 10);
+    if (errno == ERANGE || end == text || *end != '\0' || value == 0 ||
+        value > RETK_ANALYZE_MAX_COUNT) {
+        return 0;
+    }
+    *out = (size_t)value;
+    return 1;
+}
+
+static int retk_analyze_parse_va(const char *text, uint64_t *out)
+{
+    char *end = NULL;
+    unsigned long long value;
+
+    if (text == NULL || out == NULL || text[0] == '-' || text[0] == '\0') {
+        return 0;
+    }
+    errno = 0;
+    value = strtoull(text, &end, 0);
+    if (errno == ERANGE || end == text || *end != '\0') {
+        return 0;
+    }
+    *out = (uint64_t)value;
+    return 1;
+}
 
 static retk_status_t write_report(const char *path, const char *data,
                                   size_t size)
@@ -46,6 +83,8 @@ int retk_cmd_analyze(retk_cli_t *cli, int argc, char **argv)
 {
     const char *path = NULL;
     const char *json_path = NULL;
+    size_t count = RETK_ANALYZE_DEFAULT_COUNT;
+    uint64_t address = 0u;
     retk_binary_t *binary = NULL;
     char *buffer;
     size_t used = 0;
@@ -60,6 +99,26 @@ int retk_cmd_analyze(retk_cli_t *cli, int argc, char **argv)
                 return retk_cli_fail("analyze");
             }
             json_path = argv[arg + 1];
+            arg += 2;
+            continue;
+        }
+        if (strcmp(argv[arg], "--va") == 0) {
+            if (arg + 1 >= argc ||
+                !retk_analyze_parse_va(argv[arg + 1], &address)) {
+                retk_error_set(RETK_E_INVALID_ARGUMENT,
+                               "--va expects a non-negative address");
+                return retk_cli_fail("analyze");
+            }
+            arg += 2;
+            continue;
+        }
+        if (strcmp(argv[arg], "--count") == 0) {
+            if (arg + 1 >= argc ||
+                !retk_analyze_parse_count(argv[arg + 1], &count)) {
+                retk_error_set(RETK_E_INVALID_ARGUMENT,
+                               "--count expects 1..1048576");
+                return retk_cli_fail("analyze");
+            }
             arg += 2;
             continue;
         }
@@ -89,8 +148,7 @@ int retk_cmd_analyze(retk_cli_t *cli, int argc, char **argv)
         return retk_cli_fail("analyze");
     }
 
-    status = retk_lane_b_analyze_json(cli->ctx, binary, 0u,
-                                      RETK_ANALYZE_DEFAULT_COUNT, buffer,
+    status = retk_lane_b_analyze_json(cli->ctx, binary, address, count, buffer,
                                       RETK_ANALYZE_JSON_CAP, &used);
     if (status == RETK_OK) {
         status = write_report(json_path, buffer, used);

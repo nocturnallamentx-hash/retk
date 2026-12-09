@@ -50,6 +50,10 @@ retk_status_t retk_supervisor_decompile(retk_sidecar_supervisor_t *sup,
                                         uint64_t address,
                                         retk_sidecar_result_t *out,
                                         uint64_t now_ms);
+retk_status_t retk_supervisor_decompile_range(
+    retk_sidecar_supervisor_t *sup, const char *binary_id, uint64_t address,
+    uint64_t range_start, uint64_t range_end, retk_sidecar_result_t *out,
+    uint64_t now_ms);
 retk_status_t retk_supervisor_tick(retk_sidecar_supervisor_t *sup,
                                    uint64_t now_ms);
 void retk_supervisor_destroy(retk_sidecar_supervisor_t *sup);

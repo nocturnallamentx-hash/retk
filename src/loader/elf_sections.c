@@ -41,29 +41,30 @@ static retk_status_t retk_elf_string(const uint8_t *table, uint64_t table_size,
 }
 
 static void retk_elf_read_section_header(const uint8_t *p, uint8_t elf_class,
+                                         uint8_t little_endian,
                                          retk_elf_shdr_t *out)
 {
-    out->name_offset = retk_elf_rd32(p);
-    out->type = retk_elf_rd32(p + 4);
+    out->name_offset = retk_elf_rd32_order(p, little_endian);
+    out->type = retk_elf_rd32_order(p + 4, little_endian);
 
     if (elf_class == RETK_ELF_CLASS64) {
-        out->flags = retk_elf_rd64(p + 8);
-        out->addr = retk_elf_rd64(p + 16);
-        out->offset = retk_elf_rd64(p + 24);
-        out->size = retk_elf_rd64(p + 32);
-        out->link = retk_elf_rd32(p + 40);
-        out->info = retk_elf_rd32(p + 44);
-        out->align = retk_elf_rd64(p + 48);
-        out->entsize = retk_elf_rd64(p + 56);
+        out->flags = retk_elf_rd64_order(p + 8, little_endian);
+        out->addr = retk_elf_rd64_order(p + 16, little_endian);
+        out->offset = retk_elf_rd64_order(p + 24, little_endian);
+        out->size = retk_elf_rd64_order(p + 32, little_endian);
+        out->link = retk_elf_rd32_order(p + 40, little_endian);
+        out->info = retk_elf_rd32_order(p + 44, little_endian);
+        out->align = retk_elf_rd64_order(p + 48, little_endian);
+        out->entsize = retk_elf_rd64_order(p + 56, little_endian);
     } else {
-        out->flags = retk_elf_rd32(p + 8);
-        out->addr = retk_elf_rd32(p + 12);
-        out->offset = retk_elf_rd32(p + 16);
-        out->size = retk_elf_rd32(p + 20);
-        out->link = retk_elf_rd32(p + 24);
-        out->info = retk_elf_rd32(p + 28);
-        out->align = retk_elf_rd32(p + 32);
-        out->entsize = retk_elf_rd32(p + 36);
+        out->flags = retk_elf_rd32_order(p + 8, little_endian);
+        out->addr = retk_elf_rd32_order(p + 12, little_endian);
+        out->offset = retk_elf_rd32_order(p + 16, little_endian);
+        out->size = retk_elf_rd32_order(p + 20, little_endian);
+        out->link = retk_elf_rd32_order(p + 24, little_endian);
+        out->info = retk_elf_rd32_order(p + 28, little_endian);
+        out->align = retk_elf_rd32_order(p + 32, little_endian);
+        out->entsize = retk_elf_rd32_order(p + 36, little_endian);
     }
 }
 
@@ -191,7 +192,8 @@ retk_status_t retk_elf_parse_sections(retk_binary_t *binary)
         const uint8_t *entry =
             file + header.shoff + index * section_header_size;
 
-        retk_elf_read_section_header(entry, header.elf_class, &headers[index]);
+        retk_elf_read_section_header(entry, header.elf_class,
+                                     header.little_endian, &headers[index]);
 
         if (headers[index].type == RETK_ELF_SHT_NOBITS) {
             continue;
@@ -336,7 +338,8 @@ retk_status_t retk_elf_parse_sections(retk_binary_t *binary)
             const uint8_t *entry =
                 file + symtab->offset +
                 (uint64_t)symbol_index * symbol_entry_size;
-            uint32_t name_offset = retk_elf_rd32(entry);
+            uint32_t name_offset =
+                retk_elf_rd32_order(entry, header.little_endian);
             uint8_t info;
             uint16_t section;
             uint64_t value;
@@ -345,14 +348,19 @@ retk_status_t retk_elf_parse_sections(retk_binary_t *binary)
 
             if (header.elf_class == RETK_ELF_CLASS64) {
                 info = entry[4];
-                section = retk_elf_rd16(entry + 6);
-                value = retk_elf_rd64(entry + 8);
-                symbol_size = retk_elf_rd64(entry + 16);
+                section =
+                    retk_elf_rd16_order(entry + 6, header.little_endian);
+                value = retk_elf_rd64_order(entry + 8, header.little_endian);
+                symbol_size =
+                    retk_elf_rd64_order(entry + 16, header.little_endian);
             } else {
-                value = retk_elf_rd32(entry + 4);
-                symbol_size = retk_elf_rd32(entry + 8);
+                value = retk_elf_rd32_order(entry + 4,
+                                            header.little_endian);
+                symbol_size = retk_elf_rd32_order(entry + 8,
+                                                  header.little_endian);
                 info = entry[12];
-                section = retk_elf_rd16(entry + 14);
+                section =
+                    retk_elf_rd16_order(entry + 14, header.little_endian);
             }
 
             status = retk_elf_string(strings, strings_size, name_offset, &name);

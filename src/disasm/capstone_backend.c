@@ -13,19 +13,28 @@ static int resolve_cs_target(const retk_arch_descriptor_t *arch,
 {
     const char *a = retk_arch_capstone_arch(arch);
     const char *m = retk_arch_capstone_mode(arch);
+    int endian_mode;
 
-    if (a == NULL || m == NULL || !arch->little_endian) {
+    if (a == NULL || m == NULL || arch == NULL) {
         return 0;
     }
+    endian_mode = arch->little_endian ? CS_MODE_LITTLE_ENDIAN
+                                      : CS_MODE_BIG_ENDIAN;
     if (strcmp(a, "arm64") == 0) {
         if (arch->word_bits != 64u || strcmp(m, "64") != 0) {
             return 0;
         }
         *cs_arch_out = CS_ARCH_ARM64;
-        *cs_mode_out = CS_MODE_LITTLE_ENDIAN;
+        *cs_mode_out = endian_mode;
         return 1;
     }
-    if (strcmp(a, "x86") != 0) {
+    if (strcmp(a, "arm") == 0 && arch->word_bits == 32u) {
+        *cs_arch_out = CS_ARCH_ARM;
+        *cs_mode_out = (strcmp(m, "thumb") == 0 ? CS_MODE_THUMB : CS_MODE_ARM) |
+                       endian_mode;
+        return 1;
+    }
+    if (strcmp(a, "x86") != 0 || !arch->little_endian) {
         return 0;
     }
     if (strcmp(m, "64") == 0 && arch->word_bits == 64) {

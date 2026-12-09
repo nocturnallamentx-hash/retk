@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include <stdlib.h>
-#include <string.h>
 
 #include <retk/retk.h>
 
 #include "arch/internal/arch_internal.h"
 #include "core/internal.h"
 #include "disasm/internal/disasm_internal.h"
+#include "loader/internal.h"
 
 /* One x86 instruction is at most 15 bytes; ARM64 is fixed at 4. The window
    bound keeps a single range request from reading an unbounded slice of the
@@ -26,6 +26,7 @@ static retk_status_t lane_b_range(retk_context_t *ctx, retk_binary_t *binary,
     const retk_arch_descriptor_t *arch;
     retk_insn_t *insns = NULL;
     size_t insn_count = 0;
+    retk_arch_descriptor_t decoder_arch;
     retk_status_t status;
 
     (void)ctx;
@@ -49,6 +50,8 @@ static retk_status_t lane_b_range(retk_context_t *ctx, retk_binary_t *binary,
         retk_error_set(RETK_E_ARCH, "no descriptor for the binary architecture");
         return RETK_E_ARCH;
     }
+    decoder_arch = *arch;
+    decoder_arch.little_endian = binary->little_endian != 0u;
 
     want = count > RETK_RANGE_MAX_WINDOW / RETK_X86_MAX_INSN_BYTES
                ? RETK_RANGE_MAX_WINDOW
@@ -72,28 +75,12 @@ static retk_status_t lane_b_range(retk_context_t *ctx, retk_binary_t *binary,
         return RETK_E_NOT_FOUND;
     }
 
-    status = retk_disasm_buffer(arch, window, got, va,
-                                RETK_DISASM_FLAG_SKIP_INVALID, &insns,
-                                &insn_count, NULL);
+    status = retk_disasm_buffer_limited(
+        &decoder_arch, window, got, va, count, RETK_DISASM_FLAG_SKIP_INVALID,
+        &insns, &insn_count, NULL);
     free(window);
     if (status != RETK_OK) {
         return status;
-    }
-
-    if (insn_count > count) {
-        retk_insn_t *trimmed =
-            (retk_insn_t *)malloc(count * sizeof(*trimmed));
-
-        if (trimmed == NULL) {
-            retk_disasm_free(insns, insn_count);
-            retk_error_set(RETK_E_OUT_OF_MEMORY,
-                           "trimmed decode allocation failed");
-            return RETK_E_OUT_OF_MEMORY;
-        }
-        memcpy(trimmed, insns, count * sizeof(*trimmed));
-        retk_disasm_free(insns, insn_count);
-        insns = trimmed;
-        insn_count = count;
     }
 
     *out = insns;

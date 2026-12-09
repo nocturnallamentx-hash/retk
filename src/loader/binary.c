@@ -38,22 +38,35 @@ retk_status_t retk_binary_open(retk_context_t *ctx, const char *path,
         retk_error_set(RETK_E_OUT_OF_MEMORY, "binary handle allocation failed");
         return RETK_E_OUT_OF_MEMORY;
     }
+    binary->string_cache = (retk_string_cache_t *)calloc(
+        1u, sizeof(*binary->string_cache));
+    if (binary->string_cache == NULL) {
+        free(binary);
+        retk_error_set(RETK_E_OUT_OF_MEMORY,
+                       "string cache allocation failed");
+        return RETK_E_OUT_OF_MEMORY;
+    }
+    status = retk_mutex_init(&binary->string_cache->mutex);
+    if (status != RETK_OK) {
+        free(binary->string_cache);
+        free(binary);
+        retk_error_set(RETK_E_INTERNAL, "string cache mutex initialization failed");
+        return RETK_E_INTERNAL;
+    }
+    binary->string_cache->mutex_initialized = 1;
 
     binary->path = retk_copy_path(path);
     if (binary->path == NULL) {
-        free(binary);
+        retk_binary_close(binary);
         retk_error_set(RETK_E_OUT_OF_MEMORY, "binary path allocation failed");
         return RETK_E_OUT_OF_MEMORY;
     }
 
-    status = retk_loader_read_file(path, &binary->file, &binary->file_size);
+    status = retk_loader_map_file(path, &binary->file, &binary->file_size);
     if (status != RETK_OK) {
-        free(binary->path);
-        free(binary);
+        retk_binary_close(binary);
         return status;
     }
-    retk_sha256_buffer(binary->file, binary->file_size, binary->sha256);
-
     if (binary->file_size >= 4u &&
         memcmp(binary->file, "\x7f" "ELF", 4) == 0) {
         status = retk_elf_parse(binary);
@@ -71,12 +84,6 @@ retk_status_t retk_binary_open(retk_context_t *ctx, const char *path,
         return status;
     }
 
-    status = retk_loader_extract_strings(binary);
-    if (status != RETK_OK) {
-        retk_binary_close(binary);
-        return status;
-    }
-
     RETK_LOG(ctx, RETK_LOG_DEBUG, "loaded '%s' (%zu bytes, %zu segments)", path,
              binary->file_size, binary->segment_count);
     *out = binary;
@@ -88,13 +95,19 @@ void retk_binary_close(retk_binary_t *binary)
     if (binary == NULL) {
         return;
     }
-    free(binary->strings);
+    if (binary->string_cache != NULL) {
+        free(binary->string_cache->strings);
+        if (binary->string_cache->mutex_initialized) {
+            retk_mutex_destroy(&binary->string_cache->mutex);
+        }
+        free(binary->string_cache);
+    }
     free(binary->imports);
     free(binary->symbols);
     free(binary->section_name_pool);
     free(binary->sections);
     free(binary->segments);
-    free(binary->file);
+    retk_loader_unmap_file(binary->file, binary->file_size);
     free(binary->path);
     free(binary);
 }
@@ -257,7 +270,20 @@ retk_status_t retk_binary_import_at(const retk_binary_t *binary, size_t index,
 
 size_t retk_binary_string_count(const retk_binary_t *binary)
 {
-    return binary != NULL ? binary->string_count : 0u;
+    if (retk_binary_prepare_strings(binary) != RETK_OK) {
+        return 0u;
+    }
+    return binary->string_cache->string_count;
+}
+
+retk_status_t retk_binary_prepare_strings(const retk_binary_t *binary)
+{
+    if (binary == NULL) {
+        retk_error_set(RETK_E_INVALID_ARGUMENT,
+                       "string preparation requires a binary");
+        return RETK_E_INVALID_ARGUMENT;
+    }
+    return retk_loader_ensure_strings(binary);
 }
 
 retk_status_t retk_binary_string_at(const retk_binary_t *binary, size_t index,
@@ -268,12 +294,19 @@ retk_status_t retk_binary_string_at(const retk_binary_t *binary, size_t index,
                        "string lookup requires a binary and an output");
         return RETK_E_INVALID_ARGUMENT;
     }
-    if (index >= binary->string_count) {
+    {
+        retk_status_t status = retk_binary_prepare_strings(binary);
+
+        if (status != RETK_OK) {
+            return status;
+        }
+    }
+    if (index >= binary->string_cache->string_count) {
         retk_error_set(RETK_E_NOT_FOUND, "string index %zu is out of range",
                        index);
         return RETK_E_NOT_FOUND;
     }
-    *out = binary->strings[index];
+    *out = binary->string_cache->strings[index];
     return RETK_OK;
 }
 
@@ -281,6 +314,7 @@ retk_status_t retk_binary_sha256(const retk_binary_t *binary, char *out_hex,
                                  size_t out_size)
 {
     static const char digits[] = "0123456789abcdef";
+    uint8_t digest[32];
     size_t index;
 
     if (binary == NULL || out_hex == NULL || out_size < RETK_SHA256_HEX_SIZE) {
@@ -288,10 +322,51 @@ retk_status_t retk_binary_sha256(const retk_binary_t *binary, char *out_hex,
                        "sha256 needs a binary and a 65-byte output buffer");
         return RETK_E_INVALID_ARGUMENT;
     }
+    retk_sha256_buffer(binary->file, binary->file_size, digest);
     for (index = 0; index < 32u; index++) {
-        out_hex[index * 2u] = digits[binary->sha256[index] >> 4];
-        out_hex[index * 2u + 1u] = digits[binary->sha256[index] & 0x0fu];
+        out_hex[index * 2u] = digits[digest[index] >> 4];
+        out_hex[index * 2u + 1u] = digits[digest[index] & 0x0fu];
     }
     out_hex[64] = '\0';
+    return RETK_OK;
+}
+
+retk_status_t retk_binary_default_code_address(const retk_binary_t *binary,
+                                               uint64_t *out)
+{
+    const retk_segment_t *selected = NULL;
+    size_t index;
+
+    if (binary == NULL || out == NULL) {
+        retk_error_set(RETK_E_INVALID_ARGUMENT,
+                       "default code address needs a binary and an output");
+        return RETK_E_INVALID_ARGUMENT;
+    }
+    for (index = 0u; index < binary->segment_count; ++index) {
+        const retk_segment_t *segment = &binary->segments[index];
+        int executable = binary->format == RETK_FORMAT_ELF
+                             ? (segment->flags & RETK_LOADER_ELF_PF_X) != 0u
+                             : binary->format == RETK_FORMAT_PE
+                                   ? (segment->flags & RETK_LOADER_PE_SCN_MEM_EXECUTE) != 0u
+                                   : 0;
+
+        if (!executable || segment->filesz == 0u) {
+            continue;
+        }
+        if (binary->entry != 0u && binary->entry >= segment->vaddr &&
+            binary->entry - segment->vaddr < segment->filesz) {
+            *out = binary->entry;
+            return RETK_OK;
+        }
+        if (selected == NULL || segment->vaddr < selected->vaddr) {
+            selected = segment;
+        }
+    }
+    if (selected == NULL) {
+        retk_error_set(RETK_E_NOT_FOUND,
+                       "binary has no file-backed executable segment");
+        return RETK_E_NOT_FOUND;
+    }
+    *out = selected->vaddr;
     return RETK_OK;
 }

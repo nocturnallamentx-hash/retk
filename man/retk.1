@@ -12,8 +12,8 @@ symbols, imports, printable strings, SHA-256 hashes, disassembly and an
 analysis agent. It also speaks the Model Context Protocol (MCP) over stdio
 so AI clients can call the same engine as tools.
 .PP
-The loader never maps the target executable into the RETK process; it copies
-the file bytes it needs and serves reads from that private copy.
+The loader opens the target read-only and maps its file bytes for bounded
+inspection. It never executes the target.
 .SH COMMANDS
 .TP
 .B caps
@@ -22,17 +22,35 @@ formats, and which engines are active in this build. Flags are honest:
 a subsystem that cannot run reports
 .BR false .
 .TP
-.B disasm \fIbinary\fR [\-\-count \fIN\fR]
+.B disasm \fIbinary\fR [\-\-va \fIaddress\fR] [\-\-count \fIN\fR]
 Decode up to
 .I N
-instructions (default 128) from the entry point using the Capstone backend.
+instructions (default 32) from the code address using the Capstone backend.
 .TP
-.B analyze \fIbinary\fR [\-\-json \fIpath\fR]
+.B assemble \fIarch\fR \fIva\fR \fIassembly\fR
+Assemble the supplied instruction text through the optional Keystone backend
+and print the resulting bytes. This command does not edit a binary file.
+.TP
+.B emulate \fIarch\fR \fIva\fR \fIhexbytes\fR [\-\-count \fIN\fR] [\-\-timeout-ms \fIN\fR]
+Run supplied bytes in isolated virtual memory through the optional Unicorn
+backend. Execution is bounded by the instruction count and timeout.
+.TP
+.B entropy \fIbinary\fR
+Calculate Shannon entropy for each file-backed section. Values above 7.2 are
+reported as high-entropy heuristics and do not by themselves prove packing or
+encryption.
+.TP
+.B analyze \fIbinary\fR [\-\-va \fIaddress\fR] [\-\-count \fIn\fR] [\-\-json \fIpath\fR]
 Run the analysis agent and print its JSON report. With
 .B \-\-json
 the report is written to
 .I path
 instead of standard output.
+.TP
+.B xrefs \fIbinary\fR [\-\-va \fIaddress\fR] [\-\-count \fIn\fR] [\-\-json]
+Decode a bounded range and print static call, jump and memory cross-references.
+.B \\-\-json
+emits the analysis graph JSON.
 .TP
 .B project \fIcreate|open|status\fR [\fIargs\fR]
 Project database commands. Persistence is not implemented in 0.1.0 and

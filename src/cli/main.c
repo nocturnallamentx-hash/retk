@@ -61,8 +61,22 @@ int main(int argc, char **argv)
         }
     } else if (strcmp(command, "disasm") == 0) {
         exit_code = retk_cmd_disasm(&cli, argc - arg, &argv[arg]);
+    } else if (strcmp(command, "emulate") == 0) {
+        exit_code = retk_cmd_emulate(&cli, argc - arg, &argv[arg]);
+    } else if (strcmp(command, "entropy") == 0) {
+        exit_code = retk_cmd_entropy(&cli, argc - arg, &argv[arg]);
+    } else if (strcmp(command, "assemble") == 0) {
+        exit_code = retk_cmd_assemble(&cli, argc - arg, &argv[arg]);
+    } else if (strcmp(command, "info") == 0 ||
+               strcmp(command, "sections") == 0 ||
+               strcmp(command, "symbols") == 0 ||
+               strcmp(command, "imports") == 0 ||
+               strcmp(command, "strings") == 0) {
+        exit_code = retk_cmd_inspect(&cli, command, argc - arg, &argv[arg]);
     } else if (strcmp(command, "analyze") == 0) {
         exit_code = retk_cmd_analyze(&cli, argc - arg, &argv[arg]);
+    } else if (strcmp(command, "xrefs") == 0) {
+        exit_code = retk_cmd_xrefs(&cli, argc - arg, &argv[arg]);
     } else if (strcmp(command, "project") == 0) {
         exit_code = retk_cmd_project(&cli, argc - arg, &argv[arg]);
     } else if (strcmp(command, "mcp") == 0) {

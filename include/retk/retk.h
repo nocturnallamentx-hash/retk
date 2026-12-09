@@ -5,7 +5,9 @@
 #include <stdint.h>
 
 #include "retk/binary.h"
+#include "retk/assemble.h"
 #include "retk/disasm.h"
+#include "retk/emulator.h"
 #include "retk/error.h"
 #include "retk/event.h"
 #include "retk/job.h"

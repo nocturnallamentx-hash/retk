@@ -10,25 +10,45 @@ Version 0.1.0, ABI 0.1.0.
 
 - ELF32/ELF64 and PE32/PE32+ loader: sections, segments, symbols, imports,
   exports, printable strings, SHA-256.
-- Disassembly for x86, x86_64 and arm64 through Capstone.
+- Disassembly for x86, x86_64, arm64, ARM32 and Thumb through Capstone.
+- Optional Keystone assembler for x86, x86_64 and arm64; output is printed as
+  bytes and does not patch the input file.
+- Optional Unicorn emulator with bounded virtual memory, instruction count and
+  execution timeout.
 - Analysis pipeline: function discovery, basic blocks, control-flow graph,
   cross-references, call graph, signatures and a bounded analysis agent.
+- Optional Ghidra headless exporter for pseudocode and function metadata.
+- Optional RetDec JSONL sidecar for whole-file C pseudocode.
+- Optional x64dbg `.dp32` / `.dp64` plugin. The `retkdisasm` command disassembles
+  up to 4096 bytes from a selected range in a paused target.
+- Optional Rizin/radare2 JSON importer; both tools remain separate processes
+  and are not linked into `retk_core`.
+- Optional external LIEF importer for ELF, PE, Mach-O and fat/universal images.
+- Integration roadmap with exact file lists for Rizin/radare2, RetDec, LIEF
+  and the optional decoder/emulation libraries.
 - MCP server over stdio with eight tools.
 - Reproducible source tarball; CPack DEB, RPM and TGZ output.
 - Public C API with an explicit ABI version reported by `retk caps`.
+- Public disassembly API includes `retk_disasm_bytes_endian()` for raw ARM and
+  ARM64 buffers whose byte order is known externally.
 
 ## Status
 
 | Component | State |
 | --- | --- |
-| ELF and PE loader | Implemented and tested |
-| Disassembly | Implemented; requires Capstone at build time |
+| ELF and PE loader | Implemented; ELF ARM32 entry-state detection and ELF byte-order parsing added; MIPS/PPC remain unsupported |
+| Disassembly | Implemented for little-endian x86/x86_64/arm64/ARM32/Thumb and big-endian ARM/ARM64 through Capstone; requires Capstone at build time |
 | Analysis agent | Implemented |
 | MCP server | Implemented |
 | C API | Frozen at ABI 0.1.0 |
 | SQLite persistence | Not implemented; `retk project` returns `RETK_E_UNSUPPORTED` |
 | Debugger | ptrace on Linux x86_64 only |
-| Decompiler | Sidecar protocol only; no production backend bundled |
+| Emulator | Optional Unicorn backend; enabled with `RETK_WITH_UNICORN` |
+| Assembler | Optional Keystone 0.9 API; enabled with `RETK_WITH_KEYSTONE` |
+| x64dbg plugin | `.dp32` and `.dp64` built; loading in the debugger not verified here |
+| Decompiler | JSONL sidecar protocol plus external RetDec adapter; no backend bundled in core |
+| LIEF importer | External Python adapter; LIEF 1.0.0-d05b3499b verified against the Linux ELF build |
+| Ghidra export | Optional headless JSON adapter in `scripts/ghidra/` |
 | TUI | Headless API only |
 | JSONL agent protocol | Not implemented |
 | Tests | 25 CTest cases |
@@ -45,6 +65,9 @@ Requirements:
 - A C17 compiler
 - pthreads
 - Capstone 4 or 5, optional; enables disassembly
+- Unicorn 2.x headers/runtime, optional; enables `retk emulate`
+- Keystone 0.9 runtime, optional; enables `retk assemble`
+- For the x64dbg plugin: Windows, a C++17 toolchain, Capstone, and the x64dbg SDK
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRETK_WERROR=ON
@@ -73,6 +96,23 @@ On Debian and Ubuntu, `sudo apt install libcapstone-dev` is enough. Without
 Capstone the loader and analysis still build, and `retk caps` reports
 `"disasm": false`.
 
+### Keystone and Unicorn
+
+Both engines are optional runtime libraries. Pass `KEYSTONE_ROOT` to the
+directory containing `keystone.dll` or `libkeystone.so`; pass `UNICORN_ROOT` to
+the prefix containing `include/unicorn/` and the Unicorn runtime library.
+
+```bash
+cmake -S . -B build -DRETK_WITH_KEYSTONE=ON -DKEYSTONE_ROOT=/opt/keystone \
+  -DRETK_WITH_UNICORN=ON -DUNICORN_ROOT=/opt/unicorn
+cmake --build build
+retk caps
+```
+
+`retk assemble` converts instruction text into bytes. `retk emulate` executes
+bytes in an isolated emulator with a maximum of 10 million instructions and an
+optional timeout. Neither command writes to the input binary.
+
 ### Termux
 
 ```bash
@@ -89,10 +129,44 @@ disassembly and analysis work.
 ```bash
 retk --version
 retk caps
-retk disasm ./binary --count 32
-retk analyze ./binary --json report.json
+retk info ./binary
+retk sections ./binary
+retk symbols ./binary --limit 256
+retk imports ./binary
+retk strings ./binary --limit 256 --offset 256
+retk disasm ./binary --va 0x1000 --count 32
+retk assemble x86_64 0x1000 "mov eax, 42; add eax, 1"
+retk emulate x86_64 0x1000 b82a00000083c001
+retk entropy ./binary
+retk analyze ./binary --va 0x1000 --count 512 --json report.json
+retk xrefs ./binary --va 0x1000 --count 4096
 retk project create ./analysis.db
 ```
+
+The loader uses a read-only file mapping, leaves string extraction until a
+string query is made, and skips executable segments in the default string
+scan. CLI `info` leaves the string count uncomputed and calculates SHA-256
+only with `--hash`; MCP `retk_info` accepts `include_hash` and
+`include_strings`. Listing commands accept `--offset`, `--limit` and
+`--filter` so large result sets can be paged.
+`analyze` accepts `--va` and `--count` to select the disassembly range; when
+`--va` is omitted, analysis starts at the binary's entry point.
+`entropy` reports Shannon entropy per file-backed section as a packing/encryption
+heuristic. `xrefs` builds static call, jump and memory references for a bounded
+decoded range; use `--json` for the graph schema.
+
+The normal Linux build produces the terminal executable `retk`. Windows adds
+the `.exe` suffix through the native toolchain. The x64dbg plugin is a separate
+Windows-only target, disabled by default, and does not change the Linux build.
+The Unicorn and Keystone runtimes are optional external dependencies and are
+loaded dynamically; Windows builds copy the selected DLL beside `retk.exe`.
+
+To cross-compile Linux x86-64 from Windows with Zig, use
+`cmake/toolchains/zig-linux-x86_64.cmake`, pass `RETK_ZIG_EXECUTABLE`,
+`RETK_LLVM_AR` and `RETK_LLVM_RANLIB`, and point `CAPSTONE_ROOT` at an
+x86-64 Linux Capstone install. The resulting executable is
+`build/linux-x86_64/retk`. A native Linux build uses the regular CMake commands
+above and the system Capstone package.
 
 ## MCP server
 
@@ -114,6 +188,47 @@ refuses to overwrite a file that is not valid JSON.
 
 Tools: `retk_capabilities`, `retk_info`, `retk_sections`, `retk_symbols`,
 `retk_imports`, `retk_strings`, `retk_disasm`, `retk_analyze`.
+
+### Ghidra headless export
+
+The optional Windows adapter exports Ghidra function metadata and pseudocode
+to a SHA-256 validated JSON bundle. It can include a RETK static analysis
+report and exact-address correlations when `-RetkExecutable` is supplied.
+
+```powershell
+$env:GHIDRA_INSTALL_DIR = 'C:\Tools\ghidra'
+.\scripts\retk-ghidra.ps1 -Binary .\sample.exe `
+  -OutputPath .\sample.analysis.json -RetkExecutable .\build\retk.exe
+```
+
+See [`scripts/ghidra/README.md`](scripts/ghidra/README.md) for limits and the
+bundle schema. Ghidra and its required JDK are installed separately.
+
+### Rizin and radare2 report import
+
+The optional Python adapter invokes Rizin or radare2 as an external process and
+exports JSON metadata, sections and symbols. It skips string loading by default;
+`--include-strings` and `--analyze` opt into the larger scans.
+
+```bash
+python3 integrations/rizin_radare2/retk_external_import.py \
+  --engine rizin --binary ./libunity.so --output ./libunity.rizin.json
+```
+
+Use `--engine radare2 --tool /path/to/radare2` for radare2. See
+[`integrations/rizin_radare2/README.md`](integrations/rizin_radare2/README.md)
+for timeouts, collection caps, and Windows commands.
+
+### x64dbg plugin
+
+Build the optional plugin with `-DRETK_WITH_X64DBG=ON`, `X64DBG_SDK_ROOT` and
+`CAPSTONE_ROOT`. It builds `.dp32` for x32dbg or `.dp64` for x64dbg. See
+[`integrations/x64dbg/README.md`](integrations/x64dbg/README.md) for commands,
+installation and removal. This target only builds on Windows and is separate
+from the Linux terminal executable.
+
+See [`INTEGRATIONS.md`](INTEGRATIONS.md) for the verified current state,
+integration priority, and planned files for each adapter/backend.
 
 ## Installation and packaging
 
@@ -176,7 +291,9 @@ src/cli/        command-line front end
 src/arch/       architecture descriptors
 src/disasm/     Capstone backend and IR
 src/analysis/   functions, CFG, xrefs, graphs
-src/debug/      ptrace and Unicorn backends
+src/debug/      ptrace and legacy debugger interface
+src/emulate/    optional Unicorn CPU emulation
+src/assemble/   optional Keystone assembler
 src/decompiler/ sidecar client and supervisor
 src/agent/      analysis agent
 src/tui/        headless TUI core

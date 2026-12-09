@@ -9,6 +9,7 @@ set(RETK_LANE_B_SOURCES
     src/arch/descriptor.c
     src/arch/x86.c
     src/arch/x86_64.c
+    src/arch/arm32.c
     src/arch/arm64.c
     src/arch/sleigh_import.c
     src/disasm/register.c

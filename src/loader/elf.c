@@ -14,6 +14,8 @@ static retk_arch_t retk_elf_arch(uint16_t machine)
         return RETK_ARCH_X86_64;
     case RETK_ELF_EM_AARCH64:
         return RETK_ARCH_ARM64;
+    case RETK_ELF_EM_ARM:
+        return RETK_ARCH_ARM;
     default:
         return RETK_ARCH_UNKNOWN;
     }
@@ -45,9 +47,10 @@ retk_status_t retk_elf_read_header(const uint8_t *file, size_t size,
                        (unsigned)elf_class);
         return RETK_E_ARCH;
     }
-    if (file[5] != RETK_ELF_DATA_LSB) {
-        retk_error_set(RETK_E_ARCH, "big-endian ELF is not supported");
-        return RETK_E_ARCH;
+    if (file[5] != RETK_ELF_DATA_LSB && file[5] != RETK_ELF_DATA_MSB) {
+        retk_error_set(RETK_E_FORMAT, "unknown ELF data encoding %u",
+                       (unsigned)file[5]);
+        return RETK_E_FORMAT;
     }
     if (file[6] != 1u) {
         retk_error_set(RETK_E_FORMAT,
@@ -56,40 +59,40 @@ retk_status_t retk_elf_read_header(const uint8_t *file, size_t size,
     }
 
     out->elf_class = elf_class;
-    out->little_endian = 1;
+    out->little_endian = file[5] == RETK_ELF_DATA_LSB ? 1u : 0u;
 
     if (elf_class == RETK_ELF_CLASS64) {
         if (size < RETK_ELF_HEADER64_SIZE) {
             retk_error_set(RETK_E_FORMAT, "truncated ELF64 header");
             return RETK_E_FORMAT;
         }
-        out->type = retk_elf_rd16(file + 16);
-        out->machine = retk_elf_rd16(file + 18);
-        version = retk_elf_rd32(file + 20);
-        out->entry = retk_elf_rd64(file + 24);
-        out->phoff = retk_elf_rd64(file + 32);
-        out->shoff = retk_elf_rd64(file + 40);
-        out->phentsize = retk_elf_rd16(file + 54);
-        out->phnum = retk_elf_rd16(file + 56);
-        out->shentsize = retk_elf_rd16(file + 58);
-        out->shnum = retk_elf_rd16(file + 60);
-        out->shstrndx = retk_elf_rd16(file + 62);
+        out->type = retk_elf_rd16_order(file + 16, out->little_endian);
+        out->machine = retk_elf_rd16_order(file + 18, out->little_endian);
+        version = retk_elf_rd32_order(file + 20, out->little_endian);
+        out->entry = retk_elf_rd64_order(file + 24, out->little_endian);
+        out->phoff = retk_elf_rd64_order(file + 32, out->little_endian);
+        out->shoff = retk_elf_rd64_order(file + 40, out->little_endian);
+        out->phentsize = retk_elf_rd16_order(file + 54, out->little_endian);
+        out->phnum = retk_elf_rd16_order(file + 56, out->little_endian);
+        out->shentsize = retk_elf_rd16_order(file + 58, out->little_endian);
+        out->shnum = retk_elf_rd16_order(file + 60, out->little_endian);
+        out->shstrndx = retk_elf_rd16_order(file + 62, out->little_endian);
     } else {
         if (size < RETK_ELF_HEADER32_SIZE) {
             retk_error_set(RETK_E_FORMAT, "truncated ELF32 header");
             return RETK_E_FORMAT;
         }
-        out->type = retk_elf_rd16(file + 16);
-        out->machine = retk_elf_rd16(file + 18);
-        version = retk_elf_rd32(file + 20);
-        out->entry = retk_elf_rd32(file + 24);
-        out->phoff = retk_elf_rd32(file + 28);
-        out->shoff = retk_elf_rd32(file + 32);
-        out->phentsize = retk_elf_rd16(file + 42);
-        out->phnum = retk_elf_rd16(file + 44);
-        out->shentsize = retk_elf_rd16(file + 46);
-        out->shnum = retk_elf_rd16(file + 48);
-        out->shstrndx = retk_elf_rd16(file + 50);
+        out->type = retk_elf_rd16_order(file + 16, out->little_endian);
+        out->machine = retk_elf_rd16_order(file + 18, out->little_endian);
+        version = retk_elf_rd32_order(file + 20, out->little_endian);
+        out->entry = retk_elf_rd32_order(file + 24, out->little_endian);
+        out->phoff = retk_elf_rd32_order(file + 28, out->little_endian);
+        out->shoff = retk_elf_rd32_order(file + 32, out->little_endian);
+        out->phentsize = retk_elf_rd16_order(file + 42, out->little_endian);
+        out->phnum = retk_elf_rd16_order(file + 44, out->little_endian);
+        out->shentsize = retk_elf_rd16_order(file + 46, out->little_endian);
+        out->shnum = retk_elf_rd16_order(file + 48, out->little_endian);
+        out->shstrndx = retk_elf_rd16_order(file + 50, out->little_endian);
     }
 
     if (version != 1u) {
@@ -178,7 +181,7 @@ retk_status_t retk_elf_parse(retk_binary_t *binary)
     for (index = 0; index < header.phnum; index++) {
         const uint8_t *entry =
             file + header.phoff + index * program_header_size;
-        uint32_t p_type = retk_elf_rd32(entry);
+        uint32_t p_type = retk_elf_rd32_order(entry, header.little_endian);
         uint64_t p_offset;
         uint64_t p_vaddr;
         uint64_t p_filesz;
@@ -190,17 +193,17 @@ retk_status_t retk_elf_parse(retk_binary_t *binary)
         }
 
         if (header.elf_class == RETK_ELF_CLASS64) {
-            p_flags = retk_elf_rd32(entry + 4);
-            p_offset = retk_elf_rd64(entry + 8);
-            p_vaddr = retk_elf_rd64(entry + 16);
-            p_filesz = retk_elf_rd64(entry + 32);
-            p_memsz = retk_elf_rd64(entry + 40);
+            p_flags = retk_elf_rd32_order(entry + 4, header.little_endian);
+            p_offset = retk_elf_rd64_order(entry + 8, header.little_endian);
+            p_vaddr = retk_elf_rd64_order(entry + 16, header.little_endian);
+            p_filesz = retk_elf_rd64_order(entry + 32, header.little_endian);
+            p_memsz = retk_elf_rd64_order(entry + 40, header.little_endian);
         } else {
-            p_offset = retk_elf_rd32(entry + 4);
-            p_vaddr = retk_elf_rd32(entry + 8);
-            p_filesz = retk_elf_rd32(entry + 16);
-            p_memsz = retk_elf_rd32(entry + 20);
-            p_flags = retk_elf_rd32(entry + 24);
+            p_offset = retk_elf_rd32_order(entry + 4, header.little_endian);
+            p_vaddr = retk_elf_rd32_order(entry + 8, header.little_endian);
+            p_filesz = retk_elf_rd32_order(entry + 16, header.little_endian);
+            p_memsz = retk_elf_rd32_order(entry + 20, header.little_endian);
+            p_flags = retk_elf_rd32_order(entry + 24, header.little_endian);
         }
 
         if (p_filesz > p_memsz) {
@@ -239,8 +242,12 @@ retk_status_t retk_elf_parse(retk_binary_t *binary)
     }
 
     binary->format = RETK_FORMAT_ELF;
-    binary->little_endian = 1;
+    binary->little_endian = header.little_endian;
     binary->entry = header.entry;
+    if (binary->arch == RETK_ARCH_ARM && (binary->entry & 1u) != 0u) {
+        binary->arch = RETK_ARCH_THUMB;
+        binary->entry &= ~UINT64_C(1);
+    }
     binary->segments = segments;
     binary->segment_count = segment_count;
 

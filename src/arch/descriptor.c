@@ -4,7 +4,10 @@
 
 static const retk_arch_descriptor_t *const descriptors[] = {
     &retk_arch_x86,
-    &retk_arch_x86_64
+    &retk_arch_x86_64,
+    &retk_arch_arm64,
+    &retk_arch_arm,
+    &retk_arch_thumb
 };
 
 retk_status_t retk_arch_id_from_public(retk_arch_t arch, retk_arch_id_t *out)
@@ -22,6 +25,12 @@ retk_status_t retk_arch_id_from_public(retk_arch_t arch, retk_arch_id_t *out)
     case RETK_ARCH_ARM64:
         *out = RETK_ARCH_ID_AARCH64;
         return RETK_OK;
+    case RETK_ARCH_ARM:
+        *out = RETK_ARCH_ID_ARM;
+        return RETK_OK;
+    case RETK_ARCH_THUMB:
+        *out = RETK_ARCH_ID_THUMB;
+        return RETK_OK;
     case RETK_ARCH_UNKNOWN:
     default:
         return RETK_E_ARCH;
@@ -37,6 +46,10 @@ const retk_arch_descriptor_t *retk_arch_get(retk_arch_id_t id)
         return &retk_arch_x86_64;
     case RETK_ARCH_ID_AARCH64:
         return &retk_arch_arm64;
+    case RETK_ARCH_ID_ARM:
+        return &retk_arch_arm;
+    case RETK_ARCH_ID_THUMB:
+        return &retk_arch_thumb;
     default:
         return NULL;
     }

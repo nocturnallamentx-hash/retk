@@ -7,12 +7,13 @@
 
 #include "core/internal.h"
 
-#define RETK_LOADER_MAX_FILE_SIZE (512u * 1024u * 1024u)
 #define RETK_LOADER_MAX_SEGMENTS 1024u
 #define RETK_LOADER_MAX_SECTIONS 4096u
 #define RETK_LOADER_MAX_SYMBOLS 262144u
-#define RETK_LOADER_MAX_STRINGS 262144u
+#define RETK_LOADER_MAX_STRINGS 2097152u
 #define RETK_LOADER_MAX_IMPORTS 65536u
+#define RETK_LOADER_ELF_PF_X UINT32_C(0x1)
+#define RETK_LOADER_PE_SCN_MEM_EXECUTE UINT32_C(0x20000000)
 
 typedef struct {
     uint64_t vaddr;
@@ -22,9 +23,17 @@ typedef struct {
     uint32_t flags;
 } retk_segment_t;
 
+typedef struct {
+    retk_string_t *strings;
+    size_t string_count;
+    retk_mutex_t mutex;
+    int mutex_initialized;
+    int loaded;
+} retk_string_cache_t;
+
 struct retk_binary {
     char           *path;
-    uint8_t        *file;
+    const uint8_t  *file;
     size_t          file_size;
     retk_format_t   format;
     retk_arch_t     arch;
@@ -45,10 +54,7 @@ struct retk_binary {
     retk_import_t  *imports;
     size_t          import_count;
 
-    retk_string_t  *strings;
-    size_t          string_count;
-
-    uint8_t         sha256[32];
+    retk_string_cache_t *string_cache;
 };
 
 /*
@@ -57,9 +63,10 @@ struct retk_binary {
  */
 void retk_sha256_buffer(const uint8_t *data, size_t length, uint8_t digest[32]);
 
-/* Reads the whole file into a private heap buffer. Read-only, bounded. */
-retk_status_t retk_loader_read_file(const char *path, uint8_t **out,
+retk_status_t retk_loader_map_file(const char *path, const uint8_t **out,
                                     size_t *out_size);
+void retk_loader_unmap_file(const uint8_t *data, size_t size);
+retk_status_t retk_loader_ensure_strings(const retk_binary_t *binary);
 
 /* Parses an ELF image in place and fills format/arch/entry/segments. */
 retk_status_t retk_elf_parse(retk_binary_t *binary);
@@ -87,10 +94,10 @@ retk_status_t retk_elf_parse_imports(retk_binary_t *binary);
 
 /*
  * Extracts printable ASCII runs (at least four bytes, at most 1024 bytes per
- * entry) from the file-backed bytes of every segment. Runs that longer than
- * the per-string cap are reported truncated. Emitted in ascending file offset
+ * entry) from file-backed non-executable segments. Runs longer than the
+ * per-string cap are reported truncated. Emitted in ascending file offset
  * order; overlapping segments are scanned only once.
  */
-retk_status_t retk_loader_extract_strings(retk_binary_t *binary);
+retk_status_t retk_loader_extract_strings(const retk_binary_t *binary);
 
 #endif /* RETK_LOADER_INTERNAL_H */

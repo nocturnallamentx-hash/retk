@@ -6,7 +6,6 @@
 
 #define RETK_MIN_STRING_LENGTH 4u
 #define RETK_MAX_STRING_LENGTH 1024u
-
 typedef struct {
     size_t   *order;
     size_t    count;
@@ -69,7 +68,19 @@ static int retk_string_printable(uint8_t byte)
     return byte >= 0x20u && byte <= 0x7eu;
 }
 
-static retk_status_t retk_string_scan_range(retk_binary_t *binary,
+static int retk_string_segment_executable(const retk_binary_t *binary,
+                                          const retk_segment_t *segment)
+{
+    if (binary->format == RETK_FORMAT_ELF) {
+        return (segment->flags & RETK_LOADER_ELF_PF_X) != 0u;
+    }
+    if (binary->format == RETK_FORMAT_PE) {
+        return (segment->flags & RETK_LOADER_PE_SCN_MEM_EXECUTE) != 0u;
+    }
+    return 0;
+}
+
+static retk_status_t retk_string_scan_range(const retk_binary_t *binary,
                                             const retk_segment_t *segment,
                                             uint64_t start, uint64_t end,
                                             retk_string_t **strings,
@@ -110,12 +121,7 @@ static retk_status_t retk_string_scan_range(retk_binary_t *binary,
     return RETK_OK;
 }
 
-/*
- * Extracts printable ASCII runs from the file-backed bytes of every segment,
- * in ascending file offset order. Overlapping segments are scanned once: each
- * byte is attributed to the earliest segment that covers it.
- */
-retk_status_t retk_loader_extract_strings(retk_binary_t *binary)
+retk_status_t retk_loader_extract_strings(const retk_binary_t *binary)
 {
     retk_segment_order_t order;
     retk_string_t *strings = NULL;
@@ -142,7 +148,8 @@ retk_status_t retk_loader_extract_strings(retk_binary_t *binary)
     for (index = 0; index < binary->segment_count; index++) {
         const retk_segment_t *segment = &binary->segments[index];
 
-        if (segment->filesz == 0u) {
+        if (segment->filesz == 0u ||
+            retk_string_segment_executable(binary, segment)) {
             continue;
         }
         if (segment->offset > (uint64_t)binary->file_size ||
@@ -184,7 +191,28 @@ retk_status_t retk_loader_extract_strings(retk_binary_t *binary)
         return RETK_OK;
     }
 
-    binary->strings = strings;
-    binary->string_count = string_count;
+    binary->string_cache->strings = strings;
+    binary->string_cache->string_count = string_count;
     return RETK_OK;
+}
+
+retk_status_t retk_loader_ensure_strings(const retk_binary_t *binary)
+{
+    retk_status_t status = RETK_OK;
+    retk_string_cache_t *cache;
+
+    if (binary == NULL || binary->string_cache == NULL ||
+        !binary->string_cache->mutex_initialized) {
+        return RETK_E_INVALID_ARGUMENT;
+    }
+    cache = binary->string_cache;
+    retk_mutex_lock(&cache->mutex);
+    if (!cache->loaded) {
+        status = retk_loader_extract_strings(binary);
+        if (status == RETK_OK) {
+            cache->loaded = 1;
+        }
+    }
+    retk_mutex_unlock(&cache->mutex);
+    return status;
 }

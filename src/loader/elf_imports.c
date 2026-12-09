@@ -36,21 +36,22 @@ typedef struct {
 } retk_elf_import_seed_t;
 
 static retk_status_t retk_elf_rel_header(const uint8_t *entry, uint8_t elf_class,
+                                         uint8_t little_endian,
                                          retk_elf_rel_shdr_t *out)
 {
-    out->type = retk_elf_rd32(entry + 4);
+    out->type = retk_elf_rd32_order(entry + 4, little_endian);
     if (elf_class == RETK_ELF_CLASS64) {
-        out->offset = retk_elf_rd64(entry + 24);
-        out->size = retk_elf_rd64(entry + 32);
-        out->link = retk_elf_rd32(entry + 40);
-        out->info = retk_elf_rd32(entry + 44);
-        out->entsize = retk_elf_rd64(entry + 56);
+        out->offset = retk_elf_rd64_order(entry + 24, little_endian);
+        out->size = retk_elf_rd64_order(entry + 32, little_endian);
+        out->link = retk_elf_rd32_order(entry + 40, little_endian);
+        out->info = retk_elf_rd32_order(entry + 44, little_endian);
+        out->entsize = retk_elf_rd64_order(entry + 56, little_endian);
     } else {
-        out->offset = retk_elf_rd32(entry + 16);
-        out->size = retk_elf_rd32(entry + 20);
-        out->link = retk_elf_rd32(entry + 24);
-        out->info = retk_elf_rd32(entry + 28);
-        out->entsize = retk_elf_rd32(entry + 36);
+        out->offset = retk_elf_rd32_order(entry + 16, little_endian);
+        out->size = retk_elf_rd32_order(entry + 20, little_endian);
+        out->link = retk_elf_rd32_order(entry + 24, little_endian);
+        out->info = retk_elf_rd32_order(entry + 28, little_endian);
+        out->entsize = retk_elf_rd32_order(entry + 36, little_endian);
     }
     return RETK_OK;
 }
@@ -166,14 +167,15 @@ static uint32_t retk_elf_reloc_type(uint64_t info, uint8_t elf_class)
 }
 
 static void retk_elf_read_symbol_entry(const uint8_t *entry, uint8_t elf_class,
+                                       uint8_t little_endian,
                                        uint32_t *name_offset,
                                        uint16_t *section)
 {
-    *name_offset = retk_elf_rd32(entry);
+    *name_offset = retk_elf_rd32_order(entry, little_endian);
     if (elf_class == RETK_ELF_CLASS64) {
-        *section = retk_elf_rd16(entry + 6);
+        *section = retk_elf_rd16_order(entry + 6, little_endian);
     } else {
-        *section = retk_elf_rd16(entry + 14);
+        *section = retk_elf_rd16_order(entry + 14, little_endian);
     }
 }
 
@@ -248,7 +250,8 @@ retk_status_t retk_elf_parse_imports(retk_binary_t *binary)
         uint64_t entries;
         size_t symbol_index;
 
-        retk_elf_rel_header(raw, header.elf_class, &shdr);
+        retk_elf_rel_header(raw, header.elf_class, header.little_endian,
+                            &shdr);
         if (shdr.type != RETK_ELF_SHT_DYNSYM) {
             continue;
         }
@@ -270,7 +273,8 @@ retk_status_t retk_elf_parse_imports(retk_binary_t *binary)
                 file + header.shoff + (uint64_t)shdr.link * section_header_size;
             retk_elf_rel_shdr_t link;
 
-            retk_elf_rel_header(raw_link, header.elf_class, &link);
+            retk_elf_rel_header(raw_link, header.elf_class,
+                                header.little_endian, &link);
             if (link.type != RETK_ELF_SHT_STRTAB) {
                 retk_error_set(RETK_E_FORMAT,
                                "dynamic symbol table %zu does not link a "
@@ -299,7 +303,8 @@ retk_status_t retk_elf_parse_imports(retk_binary_t *binary)
             const char *name;
             retk_elf_import_seed_t seed;
 
-            retk_elf_read_symbol_entry(entry, header.elf_class, &name_offset,
+            retk_elf_read_symbol_entry(entry, header.elf_class,
+                                       header.little_endian, &name_offset,
                                        &section);
             if (section != RETK_ELF_SHN_UNDEF) {
                 continue;
@@ -341,7 +346,8 @@ retk_status_t retk_elf_parse_imports(retk_binary_t *binary)
             uint64_t strings_size;
             size_t reloc_index;
 
-            retk_elf_rel_header(raw, header.elf_class, &shdr);
+            retk_elf_rel_header(raw, header.elf_class, header.little_endian,
+                                &shdr);
             if (shdr.type != RETK_ELF_SHT_RELA && shdr.type != RETK_ELF_SHT_REL) {
                 continue;
             }
@@ -376,7 +382,8 @@ retk_status_t retk_elf_parse_imports(retk_binary_t *binary)
 
             sym_raw = file + header.shoff +
                       (uint64_t)shdr.link * section_header_size;
-            retk_elf_rel_header(sym_raw, header.elf_class, &symtab);
+            retk_elf_rel_header(sym_raw, header.elf_class,
+                                header.little_endian, &symtab);
             if (symtab.type != RETK_ELF_SHT_DYNSYM &&
                 symtab.type != RETK_ELF_SHT_SYMTAB) {
                 retk_error_set(RETK_E_FORMAT,
@@ -397,7 +404,8 @@ retk_status_t retk_elf_parse_imports(retk_binary_t *binary)
                     (uint64_t)symtab.link * section_header_size;
                 retk_elf_rel_shdr_t link;
 
-                retk_elf_rel_header(raw_link, header.elf_class, &link);
+                retk_elf_rel_header(raw_link, header.elf_class,
+                                    header.little_endian, &link);
                 if (link.type != RETK_ELF_SHT_STRTAB) {
                     retk_error_set(RETK_E_FORMAT,
                                    "relocated symbol table does not link a "
@@ -431,11 +439,15 @@ retk_status_t retk_elf_parse_imports(retk_binary_t *binary)
                 retk_elf_import_seed_t seed;
 
                 if (header.elf_class == RETK_ELF_CLASS64) {
-                    offset = retk_elf_rd64(entry);
-                    info = retk_elf_rd64(entry + 8);
+                    offset =
+                        retk_elf_rd64_order(entry, header.little_endian);
+                    info = retk_elf_rd64_order(entry + 8,
+                                               header.little_endian);
                 } else {
-                    offset = retk_elf_rd32(entry);
-                    info = retk_elf_rd32(entry + 4);
+                    offset =
+                        retk_elf_rd32_order(entry, header.little_endian);
+                    info = retk_elf_rd32_order(entry + 4,
+                                               header.little_endian);
                 }
                 type = retk_elf_reloc_type(info, header.elf_class);
                 if (type != (uint32_t)jump_slot_type) {
@@ -453,7 +465,8 @@ retk_status_t retk_elf_parse_imports(retk_binary_t *binary)
                 symbol = file + symtab.offset +
                          (uint64_t)symbol_index * symbol_entry_size;
                 retk_elf_read_symbol_entry(symbol, header.elf_class,
-                                           &name_offset, &section);
+                                           header.little_endian, &name_offset,
+                                           &section);
                 if (section != RETK_ELF_SHN_UNDEF) {
                     continue;
                 }

@@ -33,6 +33,63 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
 option(RETK_WERROR "Treat compiler warnings as errors" OFF)
+option(RETK_WITH_X64DBG "Build the x64dbg plugin" OFF)
+option(RETK_WITH_UNICORN "Build the isolated CPU emulation backend" OFF)
+option(RETK_WITH_KEYSTONE "Build the optional assembly backend" OFF)
+
+if(RETK_WITH_X64DBG)
+    if(NOT WIN32)
+        message(FATAL_ERROR "The x64dbg plugin can only be built on Windows")
+    endif()
+    enable_language(CXX)
+    set(CMAKE_CXX_STANDARD 17)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+    set(CMAKE_CXX_EXTENSIONS OFF)
+    if(MSVC)
+        set(CMAKE_MSVC_RUNTIME_LIBRARY
+            "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    endif()
+endif()
+
+set(RETK_HAVE_UNICORN OFF)
+if(RETK_WITH_UNICORN)
+    if(DEFINED ENV{UNICORN_ROOT} AND NOT UNICORN_ROOT)
+        set(UNICORN_ROOT "$ENV{UNICORN_ROOT}" CACHE PATH "Unicorn prefix")
+    endif()
+    find_path(UNICORN_INCLUDE_DIR NAMES unicorn/unicorn.h
+              HINTS "${UNICORN_ROOT}" PATH_SUFFIXES include)
+    if(WIN32)
+        find_file(UNICORN_RUNTIME NAMES unicorn.dll
+                  HINTS "${UNICORN_ROOT}" PATH_SUFFIXES lib bin)
+    else()
+        find_library(UNICORN_RUNTIME NAMES unicorn libunicorn.so.2
+                     HINTS "${UNICORN_ROOT}" PATH_SUFFIXES lib lib64)
+    endif()
+    if(UNICORN_INCLUDE_DIR AND UNICORN_RUNTIME)
+        set(RETK_HAVE_UNICORN ON)
+    else()
+        message(STATUS "Unicorn not found; isolated emulation stays disabled")
+    endif()
+endif()
+
+set(RETK_HAVE_KEYSTONE OFF)
+if(RETK_WITH_KEYSTONE)
+    if(DEFINED ENV{KEYSTONE_ROOT} AND NOT KEYSTONE_ROOT)
+        set(KEYSTONE_ROOT "$ENV{KEYSTONE_ROOT}" CACHE PATH "Keystone prefix")
+    endif()
+    if(WIN32)
+        find_file(KEYSTONE_RUNTIME NAMES keystone.dll
+                  HINTS "${KEYSTONE_ROOT}" PATH_SUFFIXES lib bin)
+    else()
+        find_library(KEYSTONE_RUNTIME NAMES keystone libkeystone.so.0
+                     HINTS "${KEYSTONE_ROOT}" PATH_SUFFIXES lib lib64)
+    endif()
+    if(KEYSTONE_RUNTIME)
+        set(RETK_HAVE_KEYSTONE ON)
+    else()
+        message(STATUS "Keystone not found; assembler backend stays disabled")
+    endif()
+endif()
 
 include(cmake/retk-warnings.cmake)
 find_package(Threads REQUIRED)
@@ -80,6 +137,8 @@ set(RETK_CORE_SOURCES
     src/core/status.c
     src/core/time.c
     src/core/version.c
+    src/assemble/keystone_backend.c
+    src/emulate/unicorn_backend.c
     src/jobs/cancel.c
     src/jobs/event_bus.c
     src/jobs/queue.c
@@ -87,6 +146,7 @@ set(RETK_CORE_SOURCES
     src/thread/cond.c
     src/thread/mutex.c
     src/thread/thread.c
+    src/disasm/format.c
     src/loader/binary.c
     src/loader/elf.c
     src/loader/elf_imports.c
@@ -107,6 +167,10 @@ set(RETK_CORE_SOURCES
 # object would never be pulled, so the no-op lives in its own file and is
 # omitted whenever a usable registration exists.
 list(FIND RETK_LANE_B_SOURCES "src/disasm/register.c" RETK_LANE_B_REGISTER_INDEX)
+if(NOT RETK_HAVE_CAPSTONE)
+    list(REMOVE_ITEM RETK_LANE_B_SOURCES src/disasm/register.c)
+    list(FIND RETK_LANE_B_SOURCES "src/disasm/register.c" RETK_LANE_B_REGISTER_INDEX)
+endif()
 if(RETK_HAVE_CAPSTONE AND NOT RETK_LANE_B_REGISTER_INDEX EQUAL -1)
     set(RETK_LANE_B_LINKED ON)
 else()
@@ -140,6 +204,19 @@ if(RETK_HAVE_CAPSTONE)
         target_link_libraries(retk_core PRIVATE ${CAPSTONE_LIBRARY})
     endif()
 endif()
+if(RETK_HAVE_UNICORN)
+    get_filename_component(RETK_UNICORN_LIBRARY_NAME "${UNICORN_RUNTIME}" NAME)
+    target_compile_definitions(retk_core PRIVATE RETK_HAVE_UNICORN=1)
+    target_compile_definitions(retk_core PRIVATE
+        "RETK_UNICORN_LIBRARY_PATH=\"${RETK_UNICORN_LIBRARY_NAME}\"")
+    target_include_directories(retk_core SYSTEM PRIVATE ${UNICORN_INCLUDE_DIR})
+endif()
+if(RETK_HAVE_KEYSTONE)
+    get_filename_component(RETK_KEYSTONE_LIBRARY_NAME "${KEYSTONE_RUNTIME}" NAME)
+    target_compile_definitions(retk_core PRIVATE RETK_HAVE_KEYSTONE=1)
+    target_compile_definitions(retk_core PRIVATE
+        "RETK_KEYSTONE_LIBRARY_PATH=\"${RETK_KEYSTONE_LIBRARY_NAME}\"")
+endif()
 
 # dlopen/dlsym for the plugin host; empty on platforms without libdl.
 if(CMAKE_DL_LIBS)
@@ -155,12 +232,37 @@ add_executable(retk
     src/cli/usage.c
     src/cli/cmd_caps.c
     src/cli/cmd_disasm.c
+    src/cli/cmd_assemble.c
+    src/cli/cmd_emulate.c
+    src/cli/cmd_entropy.c
+    src/cli/cmd_inspect.c
     src/cli/cmd_analyze.c
+    src/cli/cmd_xrefs.c
     src/cli/cmd_project.c
     src/cli/cmd_mcp.c
 )
 target_include_directories(retk PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(retk PRIVATE retk_core retk_warnings)
+if(UNIX)
+    target_link_libraries(retk PRIVATE m)
+endif()
+
+if(RETK_HAVE_UNICORN AND WIN32)
+    add_custom_command(TARGET retk POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${UNICORN_RUNTIME}" "$<TARGET_FILE_DIR:retk>"
+        VERBATIM)
+endif()
+if(RETK_HAVE_KEYSTONE AND WIN32)
+    add_custom_command(TARGET retk POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${KEYSTONE_RUNTIME}" "$<TARGET_FILE_DIR:retk>"
+        VERBATIM)
+endif()
+
+if(RETK_WITH_X64DBG)
+    add_subdirectory(integrations/x64dbg)
+endif()
 
 include(CTest)
 if(BUILD_TESTING)

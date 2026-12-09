@@ -74,11 +74,10 @@ retk_status_t retk_sidecar_session_open_now(retk_sidecar_session_t *session,
     return RETK_OK;
 }
 
-retk_status_t retk_sidecar_session_decompile(retk_sidecar_session_t *session,
-                                             const char *binary_id,
-                                             uint64_t address,
-                                             retk_sidecar_result_t *out,
-                                             uint64_t now_ms)
+static retk_status_t retk_sidecar_session_decompile_impl(
+    retk_sidecar_session_t *session, const char *binary_id, uint64_t address,
+    int has_range, uint64_t range_start, uint64_t range_end,
+    retk_sidecar_result_t *out, uint64_t now_ms)
 {
     retk_status_t st;
 
@@ -89,13 +88,23 @@ retk_status_t retk_sidecar_session_decompile(retk_sidecar_session_t *session,
     if (session == NULL) {
         return RETK_E_INVALID_ARGUMENT;
     }
+    if (has_range &&
+        (range_start >= range_end ||
+         range_end - range_start > RETK_SIDECAR_MAX_RANGE_BYTES)) {
+        return RETK_E_INVALID_ARGUMENT;
+    }
 
     st = retk_sidecar_session_open_now(session, now_ms);
     if (st != RETK_OK) {
         return st;
     }
     session->state = RETK_SIDECAR_BUSY;
-    st = retk_sidecar_decompile(session->client, binary_id, address, out);
+    if (has_range) {
+        st = retk_sidecar_decompile_range(session->client, binary_id, address,
+                                          range_start, range_end, out);
+    } else {
+        st = retk_sidecar_decompile(session->client, binary_id, address, out);
+    }
     if (st == RETK_OK || st == RETK_E_CANCELLED) {
         session->state = RETK_SIDECAR_READY;
         return st;
@@ -103,6 +112,25 @@ retk_status_t retk_sidecar_session_decompile(retk_sidecar_session_t *session,
     record_failure(session, now_ms);
     /* No pseudocode here is a normal degradation, not an analysis failure. */
     return st;
+}
+
+retk_status_t retk_sidecar_session_decompile(retk_sidecar_session_t *session,
+                                             const char *binary_id,
+                                             uint64_t address,
+                                             retk_sidecar_result_t *out,
+                                             uint64_t now_ms)
+{
+    return retk_sidecar_session_decompile_impl(session, binary_id, address, 0,
+                                               0u, 0u, out, now_ms);
+}
+
+retk_status_t retk_sidecar_session_decompile_range(
+    retk_sidecar_session_t *session, const char *binary_id, uint64_t address,
+    uint64_t range_start, uint64_t range_end, retk_sidecar_result_t *out,
+    uint64_t now_ms)
+{
+    return retk_sidecar_session_decompile_impl(
+        session, binary_id, address, 1, range_start, range_end, out, now_ms);
 }
 
 retk_status_t retk_sidecar_session_tick(retk_sidecar_session_t *session,

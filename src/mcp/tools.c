@@ -1,18 +1,21 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "agent/internal/agent_internal.h"
+#include "arch/internal/arch_internal.h"
 #include "core/capabilities.h"
 #include "core/internal.h"
 #include "core/json_writer.h"
+#include "disasm/internal/disasm_internal.h"
 #include "mcp/mcp.h"
 
 #define RETK_MCP_LIST_DEFAULT 256u
-#define RETK_MCP_LIST_MAX 4096u
+#define RETK_MCP_LIST_MAX 256u
 #define RETK_MCP_DISASM_DEFAULT 32u
-#define RETK_MCP_DISASM_MAX 4096u
+#define RETK_MCP_DISASM_MAX 1024u
 #define RETK_MCP_ANALYZE_DEFAULT 128u
 #define RETK_MCP_TEXT_MAX 1024u
 
@@ -72,6 +75,10 @@ static const char *arch_name(retk_arch_t arch)
         return "x86_64";
     case RETK_ARCH_ARM64:
         return "arm64";
+    case RETK_ARCH_ARM:
+        return "arm";
+    case RETK_ARCH_THUMB:
+        return "thumb";
     default:
         return "unknown";
     }
@@ -183,6 +190,26 @@ static size_t arg_size(const retk_json_value_t *arguments, const char *key,
     return (size_t)value;
 }
 
+static retk_status_t arg_bool(const retk_json_value_t *arguments,
+                              const char *key, int fallback, int *out)
+{
+    const retk_json_value_t *value = retk_json_get_member(arguments, key);
+
+    if (out == NULL) {
+        return RETK_E_INVALID_ARGUMENT;
+    }
+    if (value == NULL) {
+        *out = fallback;
+        return RETK_OK;
+    }
+    if (retk_json_value_bool(value, out) != 0) {
+        retk_error_set(RETK_E_INVALID_ARGUMENT,
+                       "tool argument '%s' must be a boolean", key);
+        return RETK_E_INVALID_ARGUMENT;
+    }
+    return RETK_OK;
+}
+
 static int arg_u64(const retk_json_value_t *arguments, const char *key,
                    uint64_t *out)
 {
@@ -204,11 +231,12 @@ static int arg_u64(const retk_json_value_t *arguments, const char *key,
         char *end = NULL;
         unsigned long long parsed;
 
-        if (text == NULL || text[0] == '\0') {
+        if (text == NULL || text[0] == '\0' || text[0] == '-') {
             return -1;
         }
+        errno = 0;
         parsed = strtoull(text, &end, 0);
-        if (end == NULL || *end != '\0') {
+        if (errno == ERANGE || end == text || *end != '\0') {
             return -1;
         }
         *out = (uint64_t)parsed;
@@ -251,9 +279,18 @@ static retk_status_t tool_info(retk_context_t *ctx,
     retk_arch_t arch = RETK_ARCH_UNKNOWN;
     uint64_t entry = 0u;
     char sha[RETK_SHA256_HEX_SIZE];
+    int include_hash = 0;
+    int include_strings = 0;
     int has_entry;
     int ok = 1;
 
+    if (status != RETK_OK) {
+        return status;
+    }
+    status = arg_bool(arguments, "include_hash", 0, &include_hash);
+    if (status == RETK_OK) {
+        status = arg_bool(arguments, "include_strings", 0, &include_strings);
+    }
     if (status != RETK_OK) {
         return status;
     }
@@ -265,7 +302,20 @@ static retk_status_t tool_info(retk_context_t *ctx,
     has_entry = retk_binary_entry(binary, &entry) == RETK_OK;
     (void)retk_binary_format(binary, &format);
     (void)retk_binary_arch(binary, &arch);
-    (void)retk_binary_sha256(binary, sha, sizeof(sha));
+    if (include_hash) {
+        status = retk_binary_sha256(binary, sha, sizeof(sha));
+        if (status != RETK_OK) {
+            retk_binary_close(binary);
+            return status;
+        }
+    }
+    if (include_strings) {
+        status = retk_binary_prepare_strings(binary);
+        if (status != RETK_OK) {
+            retk_binary_close(binary);
+            return status;
+        }
+    }
 
     retk_json_init(&writer, out, cap);
     ok = ok && retk_json_begin_object(&writer) == 0;
@@ -281,16 +331,20 @@ static retk_status_t tool_info(retk_context_t *ctx,
         ok = ok && retk_json_key(&writer, "entry") == 0 &&
              retk_json_raw(&writer, "null") == 0;
     }
-    ok = ok && retk_json_key(&writer, "sha256") == 0 &&
-         retk_json_string(&writer, sha) == 0;
+    ok = ok && retk_json_key(&writer, "sha256") == 0;
+    ok = ok && (include_hash ? retk_json_string(&writer, sha) == 0
+                             : retk_json_raw(&writer, "null") == 0);
     ok = ok && retk_json_key(&writer, "sections") == 0 &&
          retk_json_uint64(&writer, retk_binary_section_count(binary)) == 0;
     ok = ok && retk_json_key(&writer, "symbols") == 0 &&
          retk_json_uint64(&writer, retk_binary_symbol_count(binary)) == 0;
     ok = ok && retk_json_key(&writer, "imports") == 0 &&
          retk_json_uint64(&writer, retk_binary_import_count(binary)) == 0;
-    ok = ok && retk_json_key(&writer, "strings") == 0 &&
-         retk_json_uint64(&writer, retk_binary_string_count(binary)) == 0;
+    ok = ok && retk_json_key(&writer, "strings") == 0;
+    ok = ok && (include_strings
+                    ? retk_json_uint64(&writer,
+                                       retk_binary_string_count(binary)) == 0
+                    : retk_json_raw(&writer, "null") == 0);
     ok = ok && retk_json_end_object(&writer) == 0;
     ok = ok && retk_json_finish(&writer) == 0;
 
@@ -329,81 +383,6 @@ typedef struct {
     uint8_t     by_ordinal;
     char        text[RETK_MCP_TEXT_MAX + 1u];
 } retk_list_item_t;
-
-static size_t list_total(const retk_binary_t *binary, retk_list_kind_t kind,
-                         const char *filter)
-{
-    size_t count = 0u;
-    size_t total = 0u;
-    size_t i;
-
-    switch (kind) {
-    case RETK_LIST_SECTIONS:
-        total = retk_binary_section_count(binary);
-        break;
-    case RETK_LIST_SYMBOLS:
-        total = retk_binary_symbol_count(binary);
-        break;
-    case RETK_LIST_IMPORTS:
-        total = retk_binary_import_count(binary);
-        break;
-    case RETK_LIST_STRINGS:
-        total = retk_binary_string_count(binary);
-        break;
-    }
-    for (i = 0u; i < total; ++i) {
-        retk_list_item_t item;
-        int matched = 0;
-
-        memset(&item, 0, sizeof(item));
-        if (kind == RETK_LIST_SECTIONS) {
-            retk_section_t section;
-
-            if (retk_binary_section_at(binary, i, &section) != RETK_OK) {
-                continue;
-            }
-            matched = text_matches(section.name, filter);
-        } else if (kind == RETK_LIST_SYMBOLS) {
-            retk_symbol_t symbol;
-
-            if (retk_binary_symbol_at(binary, i, &symbol) != RETK_OK) {
-                continue;
-            }
-            matched = text_matches(symbol.name, filter);
-        } else if (kind == RETK_LIST_IMPORTS) {
-            retk_import_t import_entry;
-
-            if (retk_binary_import_at(binary, i, &import_entry) != RETK_OK) {
-                continue;
-            }
-            matched = filter == NULL ||
-                      text_matches(import_entry.name, filter) ||
-                      text_matches(import_entry.module, filter);
-        } else {
-            retk_string_t string;
-
-            if (retk_binary_string_at(binary, i, &string) != RETK_OK) {
-                continue;
-            }
-            if (filter != NULL) {
-                size_t length = string.length;
-
-                if (length > RETK_MCP_TEXT_MAX) {
-                    length = RETK_MCP_TEXT_MAX;
-                }
-                memcpy(item.text, string.bytes, length);
-                item.text[length] = '\0';
-                matched = text_matches(item.text, filter);
-            } else {
-                matched = 1;
-            }
-        }
-        if (matched != 0) {
-            count++;
-        }
-    }
-    return count;
-}
 
 static int emit_item(retk_json_writer_t *writer, const retk_binary_t *binary,
                      retk_list_kind_t kind, size_t index)
@@ -506,10 +485,11 @@ static retk_status_t tool_list(retk_context_t *ctx,
     const char *filter = retk_json_member_string(arguments, "filter");
     size_t limit = arg_size(arguments, "limit", RETK_MCP_LIST_DEFAULT,
                             RETK_MCP_LIST_MAX);
+    size_t page_offset = arg_size(arguments, "offset", 0u, SIZE_MAX);
     retk_binary_t *binary = NULL;
     retk_json_writer_t writer;
     retk_status_t status = arg_path(arguments, &path);
-    size_t total;
+    size_t total = 0u;
     size_t emitted = 0u;
     size_t index;
     size_t count;
@@ -522,7 +502,13 @@ static retk_status_t tool_list(retk_context_t *ctx,
     if (status != RETK_OK) {
         return status;
     }
-    total = list_total(binary, kind, filter);
+    if (kind == RETK_LIST_STRINGS) {
+        status = retk_binary_prepare_strings(binary);
+        if (status != RETK_OK) {
+            retk_binary_close(binary);
+            return status;
+        }
+    }
     switch (kind) {
     case RETK_LIST_SECTIONS:
         count = retk_binary_section_count(binary);
@@ -542,11 +528,11 @@ static retk_status_t tool_list(retk_context_t *ctx,
     ok = ok && retk_json_begin_object(&writer) == 0;
     ok = ok && retk_json_key(&writer, "path") == 0 &&
          retk_json_string(&writer, path) == 0;
-    ok = ok && retk_json_key(&writer, "total") == 0 &&
-         retk_json_uint64(&writer, total) == 0;
+    ok = ok && retk_json_key(&writer, "offset") == 0 &&
+         retk_json_uint64(&writer, page_offset) == 0;
     ok = ok && retk_json_key(&writer, "items") == 0 &&
          retk_json_begin_array(&writer) == 0;
-    for (index = 0u; index < count && emitted < limit; ++index) {
+    for (index = 0u; index < count; ++index) {
         retk_list_item_t probe;
         int matched = 1;
 
@@ -579,9 +565,10 @@ static retk_status_t tool_list(retk_context_t *ctx,
             } else {
                 retk_string_t string;
 
-                if (retk_binary_string_at(binary, index, &string) !=
-                    RETK_OK) {
-                    continue;
+                status = retk_binary_string_at(binary, index, &string);
+                if (status != RETK_OK) {
+                    retk_binary_close(binary);
+                    return status;
                 }
                 memset(&probe, 0, sizeof(probe));
                 {
@@ -599,17 +586,28 @@ static retk_status_t tool_list(retk_context_t *ctx,
         if (matched == 0) {
             continue;
         }
-        if (emit_item(&writer, binary, kind, index) != 0) {
-            ok = 0;
-            break;
+        if (total >= page_offset && emitted < limit) {
+            if (emit_item(&writer, binary, kind, index) != 0) {
+                ok = 0;
+                break;
+            }
+            emitted++;
         }
-        emitted++;
+        total++;
     }
     ok = ok && retk_json_end_array(&writer) == 0;
+    ok = ok && retk_json_key(&writer, "total") == 0 &&
+         retk_json_uint64(&writer, total) == 0;
     ok = ok && retk_json_key(&writer, "returned") == 0 &&
          retk_json_uint64(&writer, emitted) == 0;
     ok = ok && retk_json_key(&writer, "truncated") == 0 &&
-         retk_json_bool(&writer, emitted < total) == 0;
+         retk_json_bool(&writer, page_offset < total &&
+                                    emitted < total - page_offset) == 0;
+    ok = ok && retk_json_key(&writer, "next_offset") == 0 &&
+         retk_json_uint64(&writer,
+                          page_offset > SIZE_MAX - emitted
+                              ? SIZE_MAX
+                              : page_offset + emitted) == 0;
     ok = ok && retk_json_end_object(&writer) == 0;
     ok = ok && retk_json_finish(&writer) == 0;
 
@@ -654,8 +652,17 @@ static retk_status_t tool_strings(retk_context_t *ctx,
 
 /* --------------------------------------------------------------- disasm */
 
+static const char *register_name(const retk_arch_descriptor_t *arch,
+                                 uint16_t id)
+{
+    const retk_register_t *reg = retk_arch_reg_by_id(arch, id);
+
+    return reg != NULL ? reg->name : NULL;
+}
+
 static int emit_operand(retk_json_writer_t *writer,
-                        const retk_operand_t *operand)
+                        const retk_operand_t *operand,
+                        const retk_arch_descriptor_t *arch)
 {
     int ok = 1;
 
@@ -667,6 +674,8 @@ static int emit_operand(retk_json_writer_t *writer,
     if (operand->kind == RETK_OPERAND_REG) {
         ok = ok && retk_json_key(writer, "reg") == 0 &&
              retk_json_uint64(writer, operand->reg_id) == 0;
+        ok = ok && put_string_or_null(writer, "reg_name",
+                                      register_name(arch, operand->reg_id)) == 0;
     } else if (operand->kind == RETK_OPERAND_IMM) {
         ok = ok && retk_json_key(writer, "value") == 0 &&
              retk_json_int64(writer, operand->imm) == 0;
@@ -675,6 +684,10 @@ static int emit_operand(retk_json_writer_t *writer,
              retk_json_uint64(writer, operand->base_reg) == 0;
         ok = ok && retk_json_key(writer, "index") == 0 &&
              retk_json_uint64(writer, operand->index_reg) == 0;
+        ok = ok && put_string_or_null(writer, "base_name",
+                                      register_name(arch, operand->base_reg)) == 0;
+        ok = ok && put_string_or_null(writer, "index_name",
+                                      register_name(arch, operand->index_reg)) == 0;
         ok = ok && retk_json_key(writer, "scale") == 0 &&
              retk_json_uint64(writer, operand->scale) == 0;
         ok = ok && retk_json_key(writer, "disp") == 0 &&
@@ -693,6 +706,10 @@ static retk_status_t tool_disasm(retk_context_t *ctx,
                             RETK_MCP_DISASM_MAX);
     retk_binary_t *binary = NULL;
     retk_insn_t *insns = NULL;
+    retk_disasm_text_t *texts = NULL;
+    retk_arch_t public_arch;
+    retk_arch_id_t arch_id = RETK_ARCH_ID_X86;
+    const retk_arch_descriptor_t *arch;
     size_t insn_count = 0u;
     uint64_t address = 0u;
     int has_address;
@@ -715,7 +732,7 @@ static retk_status_t tool_disasm(retk_context_t *ctx,
         return status;
     }
     if (has_address == 0) {
-        status = retk_binary_entry(binary, &address);
+        status = retk_binary_default_code_address(binary, &address);
         if (status != RETK_OK) {
             retk_binary_close(binary);
             return status;
@@ -726,6 +743,25 @@ static retk_status_t tool_disasm(retk_context_t *ctx,
     if (status != RETK_OK) {
         retk_binary_close(binary);
         return status;
+    }
+    if (retk_disasm_available()) {
+        status = retk_disasm_format(ctx, binary, insns, insn_count, &texts);
+        if (status != RETK_OK) {
+            retk_disasm_free(insns, insn_count);
+            retk_binary_close(binary);
+            return status;
+        }
+    }
+    status = retk_binary_arch(binary, &public_arch);
+    if (status == RETK_OK) {
+        status = retk_arch_id_from_public(public_arch, &arch_id);
+    }
+    arch = status == RETK_OK ? retk_arch_get(arch_id) : NULL;
+    if (status != RETK_OK || arch == NULL) {
+        retk_disasm_format_free(texts);
+        retk_disasm_free(insns, insn_count);
+        retk_binary_close(binary);
+        return status != RETK_OK ? status : RETK_E_ARCH;
     }
 
     retk_json_init(&writer, out, cap);
@@ -747,10 +783,21 @@ static retk_status_t tool_disasm(retk_context_t *ctx,
              retk_json_uint64(&writer, insn->size) == 0;
         ok = ok && retk_json_key(&writer, "opcode") == 0 &&
              retk_json_string(&writer, opcode_name(insn->opcode)) == 0;
+        ok = ok && retk_json_key(&writer, "mnemonic") == 0;
+        ok = ok && (texts != NULL
+                        ? retk_json_string(&writer, texts[i].mnemonic) == 0
+                        : retk_json_raw(&writer, "null") == 0);
+        ok = ok && retk_json_key(&writer, "operand_text") == 0;
+        ok = ok && (texts != NULL
+                        ? retk_json_string(&writer, texts[i].operand_text) == 0
+                        : retk_json_raw(&writer, "null") == 0);
+        ok = ok && retk_json_key(&writer, "operands_truncated") == 0 &&
+             retk_json_bool(&writer,
+                            (insn->flags & RETK_INSN_FLAG_OPERANDS_TRUNCATED) != 0u) == 0;
         ok = ok && retk_json_key(&writer, "operands") == 0 &&
              retk_json_begin_array(&writer) == 0;
         for (op = 0u; op < insn->operand_count && op < 4u && ok; ++op) {
-            if (emit_operand(&writer, &insn->operands[op]) != 0) {
+            if (emit_operand(&writer, &insn->operands[op], arch) != 0) {
                 ok = 0;
             }
         }
@@ -762,6 +809,7 @@ static retk_status_t tool_disasm(retk_context_t *ctx,
     ok = ok && retk_json_finish(&writer) == 0;
 
     retk_disasm_free(insns, insn_count);
+    retk_disasm_format_free(texts);
     retk_binary_close(binary);
     if (!ok) {
         retk_error_set(RETK_E_INTERNAL, "disassembly payload overflow");
@@ -807,11 +855,20 @@ static retk_status_t tool_analyze(retk_context_t *ctx,
     "\"description\":\"Path to the binary on disk\"}},\"required\":[\"path\"]," \
     "\"additionalProperties\":false}"
 
+#define RETK_SCHEMA_INFO                                                       \
+    "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\","       \
+    "\"description\":\"Path to the binary on disk\"},\"include_hash\":{\"type\":" \
+    "\"boolean\",\"default\":false},\"include_strings\":{\"type\":" \
+    "\"boolean\",\"default\":false}},\"required\":[\"path\"]," \
+    "\"additionalProperties\":false}"
+
 #define RETK_SCHEMA_FILTER                                                     \
     "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\","       \
     "\"description\":\"Path to the binary on disk\"},\"limit\":{\"type\":"      \
-    "\"integer\",\"minimum\":1,\"maximum\":4096,\"description\":\"Maximum "    \
-    "items to return (default 256)\"},\"filter\":{\"type\":\"string\","         \
+    "\"integer\",\"minimum\":1,\"maximum\":256,\"description\":\"Maximum "    \
+    "items to return (default 256)\"},\"offset\":{\"type\":\"integer\","      \
+    "\"minimum\":0,\"description\":\"Number of matching items to skip\"}," \
+    "\"filter\":{\"type\":\"string\","         \
     "\"description\":\"Case-sensitive substring filter\"}},\"required\":"      \
     "[\"path\"],\"additionalProperties\":false}"
 
@@ -819,8 +876,8 @@ static retk_status_t tool_analyze(retk_context_t *ctx,
     "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\","       \
     "\"description\":\"Path to the binary on disk\"},\"va\":{\"type\":"        \
     "\"integer\",\"description\":\"Virtual address to start at; defaults to "  \
-    "the entry point\"},\"count\":{\"type\":\"integer\",\"minimum\":1,"        \
-    "\"maximum\":4096,\"description\":\"Instruction count (default 32)\"}},"   \
+    "the first executable address when entry is zero\"},\"count\":{\"type\":\"integer\",\"minimum\":1,"        \
+    "\"maximum\":1024,\"description\":\"Instruction count (default 32)\"}},"   \
     "\"required\":[\"path\"],\"additionalProperties\":false}"
 
 static const retk_mcp_tool_t retk_mcp_tools[] = {
@@ -828,9 +885,9 @@ static const retk_mcp_tool_t retk_mcp_tools[] = {
       "Report which RETK subsystems are active in this build.",
       RETK_SCHEMA_EMPTY, tool_capabilities },
     { "retk_info", "Binary info",
-      "Summarize a binary: format, architecture, entry point, SHA-256 and "
-      "table sizes.",
-      RETK_SCHEMA_PATH, tool_info },
+      "Summarize a binary: format, architecture, entry point and table sizes. "
+      "Hashing and string extraction are optional.",
+      RETK_SCHEMA_INFO, tool_info },
     { "retk_sections", "Sections",
       "List sections with virtual address, file offset, size and flags.",
       RETK_SCHEMA_FILTER, tool_sections },
