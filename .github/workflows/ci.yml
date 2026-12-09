@@ -16,7 +16,8 @@ jobs:
       - name: dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build pkg-config libcapstone-dev
+          sudo apt-get install -y cmake ninja-build pkg-config \
+            libcapstone-dev dpkg-dev
       - name: configure
         run: >
           cmake -S . -B build -G Ninja
@@ -26,5 +27,12 @@ jobs:
         run: cmake --build build
       - name: test
         run: ctest --test-dir build --output-on-failure
+      - name: package and install
+        run: |
+          cd build
+          cpack -G DEB
+          sudo apt-get install -y ./retk_*.deb
+          retk --version
+          retk caps | grep -q '"loader":true'
       - name: source tarball
         run: cmake --build build --target dist
