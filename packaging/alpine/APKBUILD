@@ -1,6 +1,6 @@
 # Maintainer: nocturnallamentx-hash <nocturnal.lamentx@gmail.com>
 pkgname=retk
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=0
 pkgdesc="Modular reverse-engineering toolkit for ELF and PE binaries"
 url="https://github.com/nocturnallamentx-hash/retk"

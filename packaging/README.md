@@ -19,7 +19,7 @@ installs the same layout: `bin/retk`, `lib/libretk_core.a`, `include/retk/`,
 1. Push the source repository and create an annotated tag:
 
    ```bash
-   git tag -a v0.1.0 -m "retk 0.1.0"
+   git tag -a v0.2.0 -m "retk 0.2.0"
    git push origin main --tags
    ```
 
@@ -29,7 +29,7 @@ installs the same layout: `bin/retk`, `lib/libretk_core.a`, `include/retk/`,
 3. Record the tarball checksum:
 
    ```bash
-   sha256sum retk-0.1.0.tar.gz
+   sha256sum retk-0.2.0.tar.gz
    ```
 
 4. Publish a GPG key for source-package signatures if you plan to submit to
@@ -97,7 +97,7 @@ GitHub Pages.
 ```bash
 sudo apt install devscripts debhelper dput
 debuild -S -sa -k"YOUR_GPG_KEY"
-dput ppa:YOUR_LAUNCHPAD_USER/retk ../retk_0.1.0-1_source.changes
+dput ppa:YOUR_LAUNCHPAD_USER/retk ../retk_0.2.0-1_source.changes
 ```
 
 Launchpad builds for amd64 and arm64. Users enable it with
@@ -106,10 +106,10 @@ Launchpad builds for amd64 and arm64. Users enable it with
 Run the checks a reviewer will run:
 
 ```bash
-lintian -I --pedantic ../retk_0.1.0-1_amd64.changes
-sbuild --dist=unstable ../retk_0.1.0-1.dsc
+lintian -I --pedantic ../retk_0.2.0-1_amd64.changes
+sbuild --dist=unstable ../retk_0.2.0-1.dsc
 reprotest 'SOURCE_DATE_EPOCH=0' .
-piuparts ../retk_0.1.0-1_amd64.deb
+piuparts ../retk_0.2.0-1_amd64.deb
 ```
 
 ### Debian archive
@@ -143,7 +143,7 @@ list.
 cd packaging/arch
 makepkg -si
 makepkg --printsrcinfo > .SRCINFO
-namcap PKGBUILD retk-0.1.0-1-x86_64.pkg.tar.zst
+namcap PKGBUILD retk-0.2.0-1-x86_64.pkg.tar.zst
 ```
 
 Publish to the AUR:
@@ -153,7 +153,7 @@ git clone ssh://aur@aur.archlinux.org/retk.git
 cp PKGBUILD .SRCINFO retk/
 cd retk
 git add PKGBUILD .SRCINFO
-git commit -m "retk 0.1.0"
+git commit -m "retk 0.2.0"
 git push
 ```
 
@@ -256,8 +256,8 @@ release.
 Sign the release artifacts:
 
 ```bash
-gpg --detach-sign --armor retk-0.1.0.tar.gz
-minisign -Sm retk-0.1.0.tar.gz
+gpg --detach-sign --armor retk-0.2.0.tar.gz
+minisign -Sm retk-0.2.0.tar.gz
 ```
 
 Publish `SHA256SUMS`, the `.asc` signature and the `.minisig` file next to
@@ -280,8 +280,8 @@ Distribution maintainers generally verify:
 
 ## Versioning
 
-`0.1.0` is both the project version and the ABI version reported by
-`retk caps`. The core library is static, so there is no SONAME to bump, but
-any change to a public structure or function signature requires a new ABI
-tag and a changelog entry. Before 1.0, an API break increments the minor
-version.
+`0.2.0` is the project version. The ABI tag reported by `retk caps` is a
+separate value, currently `0.1.0`: additive changes keep it, and any change
+to a public structure or function signature requires a new ABI tag and a
+changelog entry. Before 1.0, an API break increments the project minor
+version; the ABI tag only moves when the contract itself moves.

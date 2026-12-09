@@ -11,7 +11,7 @@
 # `src` argument; the nixpkgs fetcher supplies it.
 stdenv.mkDerivation {
   pname = "retk";
-  version = "0.1.0";
+  version = "0.2.0";
   inherit src;
 
   nativeBuildInputs = [ cmake ninja pkg-config ];

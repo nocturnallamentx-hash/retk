@@ -1,5 +1,5 @@
 Name:           retk
-Version:        0.1.0
+Version:        0.2.0
 Release:        1%{?dist}
 Summary:        Modular reverse-engineering toolkit for ELF and PE binaries
 License:        Apache-2.0
@@ -42,5 +42,8 @@ can call the same engine as tools.
 %{_libdir}/pkgconfig/retk_core.pc
 
 %changelog
+* Wed Dec 09 2026 nocturnallamentx-hash <nocturnal.lamentx@gmail.com> - 0.2.0-1
+- entropy, xrefs, assemble, emulate and inspect commands.
+
 * Tue Dec 08 2026 nocturnallamentx-hash <nocturnal.lamentx@gmail.com> - 0.1.0-1
 - Initial package.

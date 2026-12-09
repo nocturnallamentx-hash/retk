@@ -4,7 +4,7 @@ RETK is a C17 reverse-engineering toolkit for ELF and PE binaries. It parses
 binaries without executing them, decodes instructions with Capstone, and
 serves the results through a CLI, a static C library, and an MCP server.
 
-Version 0.1.0, ABI 0.1.0.
+Version 0.2.0, ABI 0.1.0.
 
 ## Capabilities
 
@@ -51,7 +51,7 @@ Version 0.1.0, ABI 0.1.0.
 | Ghidra export | Optional headless JSON adapter in `scripts/ghidra/` |
 | TUI | Headless API only |
 | JSONL agent protocol | Not implemented |
-| Tests | 25 CTest cases |
+| Tests | 27 CTest cases |
 
 `retk caps` reports the engines that are active in the current build. A
 platform without a debugger backend reports `"debugger": false` rather than

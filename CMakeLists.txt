@@ -1,7 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 
 cmake_minimum_required(VERSION 3.20)
-project(retk VERSION 0.1.0 LANGUAGES C)
+project(retk VERSION 0.2.0 LANGUAGES C)
+
+# The ABI tag is versioned independently of the project: a release may add
+# API surface without breaking what 0.1.0 clients already compile against.
+# The expected value is repeated here so a change has to be deliberate.
+set(RETK_ABI_EXPECTED "0.1.0")
 
 # The public header is the ABI authority for clients that compile against a
 # vendored include tree; a silent divergence between it and project() would
@@ -26,7 +31,7 @@ retk_require_version_macro(RETK_VERSION_MAJOR "${PROJECT_VERSION_MAJOR}")
 retk_require_version_macro(RETK_VERSION_MINOR "${PROJECT_VERSION_MINOR}")
 retk_require_version_macro(RETK_VERSION_PATCH "${PROJECT_VERSION_PATCH}")
 retk_require_version_macro(RETK_VERSION_STRING "${PROJECT_VERSION}")
-retk_require_version_macro(RETK_ABI_VERSION "${PROJECT_VERSION}")
+retk_require_version_macro(RETK_ABI_VERSION "${RETK_ABI_EXPECTED}")
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
