@@ -4,7 +4,7 @@ Release:        1%{?dist}
 Summary:        Modular reverse-engineering toolkit for ELF and PE binaries
 License:        Apache-2.0
 URL:            https://github.com/nocturnallamentx-hash/retk
-Source0:        %{url}/archive/refs/tags/v%{version}.tar.gz
+Source0:        %{url}/releases/download/v%{version}/retk-%{version}.tar.gz
 BuildRequires:  cmake
 BuildRequires:  gcc
 BuildRequires:  ninja-build

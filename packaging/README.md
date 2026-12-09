@@ -26,8 +26,15 @@ checksums. Os arquivos já apontam para `nocturnallamentx-hash/retk`.
    git push origin main --tags
    ```
 
-2. Tarball oficial do release (`retk-0.1.0.tar.gz`) anexado à release do
-   GitHub. É dele que Debian, Arch, Alpine e Termux puxam o SHA-256.
+2. Tarball oficial do release anexado à release do GitHub:
+
+   ```text
+   https://github.com/nocturnallamentx-hash/retk/releases/download/v0.1.0/retk-0.1.0.tar.gz
+   sha256 82bf74478a8704791e9bb51e6b01999b5e8db84636ae97374be0bad4649e1d48
+   ```
+
+   É dele que Arch, Alpine, Fedora, Homebrew e Termux puxam o SHA-256; os
+   arquivos já estão preenchidos com esse valor.
 3. SHA-256 do tarball:
 
    ```bash

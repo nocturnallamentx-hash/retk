@@ -9,11 +9,11 @@ license=('Apache-2.0')
 depends=('capstone')
 makedepends=('cmake' 'ninja')
 checkdepends=()
-source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
 # Run `updpkgsums` after the tag exists, then `makepkg --printsrcinfo > .SRCINFO`
 # before pushing to AUR. A PKGBUILD with SKIP is accepted by makepkg but is
 # rejected by review for a public package.
-sha256sums=('SKIP')
+sha256sums=('82bf74478a8704791e9bb51e6b01999b5e8db84636ae97374be0bad4649e1d48')
 
 build() {
     cmake -S "$pkgname-$pkgver" -B build -G Ninja \
