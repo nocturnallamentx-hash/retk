@@ -37,7 +37,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build pkg-config libcapstone-dev \
-            git ca-certificates dpkg-dev
+            git ca-certificates dpkg-dev file
       - uses: actions/checkout@v4
       - name: configure
         run: >
