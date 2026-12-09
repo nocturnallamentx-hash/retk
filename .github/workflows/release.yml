@@ -58,6 +58,15 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
+      - name: flatten artifacts
+        run: |
+          cd artifacts
+          # upload-artifact keeps the path below the least common ancestor,
+          # so build/dist/retk-<version>.tar.gz arrives as dist/<name>.
+          if [ -d dist ]; then
+            mv dist/*.tar.gz .
+            rmdir dist
+          fi
       - name: checksums
         run: |
           cd artifacts
