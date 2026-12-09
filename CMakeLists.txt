@@ -312,7 +312,7 @@ if(TAR_EXECUTABLE)
     execute_process(COMMAND "${TAR_EXECUTABLE}" --version
                     OUTPUT_VARIABLE RETK_TAR_VERSION
                     ERROR_QUIET OUTPUT_STRIP_TRAILING_WHITESPACE)
-    if(RETK_TAR_VERSION MATCHES "^GNU tar")
+    if(RETK_TAR_VERSION MATCHES "GNU tar")
         set(RETK_TAR_REPRO_FLAGS
             --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner
             --format=gnu --transform "s,^,${RETK_DIST_NAME}/,")
