@@ -123,6 +123,7 @@ index() {
         done
         [ "$count" -gt 0 ] || continue
         [ -n "$arch_list" ] || die "no architecture-specific packages for suite $suite"
+        arch_list=$(printf '%s' "$arch_list" | sed 's/^ *//')
 
         master=$(mktemp)
         trap 'rm -f "$master"' EXIT
