@@ -18,6 +18,8 @@ retk_add_test(status_test)
 retk_add_test(arena_test)
 retk_add_test(jobs_test)
 retk_add_test(loader_test)
+retk_add_test(open_memory_test)
+retk_test_from_source_dir(open_memory_test)
 retk_add_test(pe_loader_test)
 retk_add_test(strings_test)
 retk_add_test(sha256_test)
@@ -48,11 +50,16 @@ if(TARGET retk)
     set_tests_properties(entropy_cli PROPERTIES
                          PASS_REGULAR_EXPRESSION "entropy=[0-9]")
 
-    add_test(NAME xrefs_cli
-             COMMAND retk xrefs ${CMAKE_SOURCE_DIR}/tests/fixtures/elf/mini.elf
-                     --count 64)
-    set_tests_properties(xrefs_cli PROPERTIES
-                         PASS_REGULAR_EXPRESSION "xrefs=[0-9]")
+    # xrefs decodes instructions, so it needs the Capstone backend; without
+    # it the command reports "no disassembly backend is registered" and the
+    # test could never pass in a valid configuration.
+    if(RETK_HAVE_CAPSTONE)
+        add_test(NAME xrefs_cli
+                 COMMAND retk xrefs ${CMAKE_SOURCE_DIR}/tests/fixtures/elf/mini.elf
+                         --count 64)
+        set_tests_properties(xrefs_cli PROPERTIES
+                             PASS_REGULAR_EXPRESSION "xrefs=[0-9]")
+    endif()
 endif()
 
 # --- Capstone-gated tests -------------------------------------------------
@@ -70,3 +77,7 @@ if(RETK_HAVE_CAPSTONE)
     retk_add_test(analyze_api_test)
     retk_test_from_source_dir(analyze_api_test)
 endif()
+
+# --- Fuzz targets ----------------------------------------------------------
+# Seed tests by default; libFuzzer binaries with -DRETK_WITH_FUZZERS=ON.
+add_subdirectory(fuzz)

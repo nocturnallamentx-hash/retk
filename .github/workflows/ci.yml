@@ -36,3 +36,113 @@ jobs:
           retk caps | grep -q '"loader":true'
       - name: source tarball
         run: cmake --build build --target dist
+
+  # Same suite under AddressSanitizer and UndefinedBehaviorSanitizer. The
+  # fuzz seed tests run here too, so the malformed ELF/PE and JSON corpora
+  # are executed against the instrumented loader on every push.
+  asan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config \
+            libcapstone-dev
+      - name: configure
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          -DRETK_WERROR=ON
+      - name: build
+        run: cmake --build build
+      - name: test
+        run: ctest --test-dir build --output-on-failure
+
+  # The PE loader, the Windows mmap path and the CLI only ever run here;
+  # without this job they are shipped on faith. Capstone is not installed on
+  # the runner, so the disassembly-gated tests are skipped by CMake.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: configure
+        run: cmake -S . -B build
+      - name: build
+        run: cmake --build build --config Release
+      - name: test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  # libFuzzer against the three input surfaces, 60 seconds each, seeded from
+  # tests/fixtures/fuzz. A finding fails the job and its artifact (crash-*,
+  # leak-*) is uploaded for triage.
+  fuzz:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config \
+            libcapstone-dev
+      - name: configure
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_C_COMPILER=clang
+          -DCMAKE_BUILD_TYPE=Debug
+          -DRETK_WITH_FUZZERS=ON
+          -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+      - name: build
+        run: cmake --build build
+      - name: fuzz loader
+        run: >
+          ./build/tests/fuzz/fuzz_loader -max_total_time=60 -timeout=10
+          -max_len=65536 -print_final_stats=1
+          tests/fixtures/fuzz/loader
+      - name: fuzz json
+        run: >
+          ./build/tests/fuzz/fuzz_json -max_total_time=60 -timeout=10
+          -max_len=8192 -print_final_stats=1
+          tests/fixtures/fuzz/json
+      - name: fuzz disasm
+        run: >
+          ./build/tests/fuzz/fuzz_disasm -max_total_time=60 -timeout=10
+          -max_len=4096 -print_final_stats=1
+          tests/fixtures/fuzz/disasm
+      - name: upload findings
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-findings
+          path: |
+            crash-*
+            leak-*
+            timeout-*
+            oom-*
+          if-no-files-found: ignore
+
+  # Line coverage over src/ as a number that can be watched, not as a gate.
+  coverage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config \
+            libcapstone-dev gcovr
+      - name: configure
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_C_FLAGS="--coverage -O0"
+          -DCMAKE_EXE_LINKER_FLAGS="--coverage"
+      - name: build
+        run: cmake --build build
+      - name: test
+        run: ctest --test-dir build --output-on-failure
+      - name: report
+        run: gcovr --root . --filter "src/" build

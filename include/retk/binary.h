@@ -109,6 +109,20 @@ typedef struct {
  */
 retk_status_t retk_binary_open(retk_context_t *ctx, const char *path,
                                retk_binary_t **out);
+
+/*
+ * Opens an image that already lives in memory: the bytes of an upload, a
+ * fuzzing input, or a buffer read from elsewhere. The loader never copies,
+ * maps or executes them; `data` is borrowed and must stay valid and
+ * unmodified until retk_binary_close(). Ownership: caller closes.
+ *
+ * `retk_binary_path()` returns NULL for a memory-backed handle, since there
+ * is no file behind it. Parsing is identical to retk_binary_open(): a buffer
+ * that is neither ELF nor PE reports RETK_E_FORMAT, and every bounds check
+ * applies to `size` instead of a file length.
+ */
+retk_status_t retk_binary_open_memory(retk_context_t *ctx, const void *data,
+                                      size_t size, retk_binary_t **out);
 void          retk_binary_close(retk_binary_t *binary);
 
 /*

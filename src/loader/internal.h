@@ -35,6 +35,10 @@ struct retk_binary {
     char           *path;
     const uint8_t  *file;
     size_t          file_size;
+    /* 1 when `file` is a mapping this handle owns and must unmap on close;
+     * 0 when `file` is borrowed (retk_binary_open_memory) and the caller
+     * owns the bytes. */
+    uint8_t         file_mapped;
     retk_format_t   format;
     retk_arch_t     arch;
     uint8_t         little_endian;

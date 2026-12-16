@@ -20,18 +20,11 @@ static char *retk_copy_path(const char *path)
     return copy;
 }
 
-retk_status_t retk_binary_open(retk_context_t *ctx, const char *path,
-                               retk_binary_t **out)
+/* Shared handle setup: allocation, string cache and its mutex. */
+static retk_status_t retk_binary_create(retk_binary_t **out)
 {
     retk_binary_t *binary;
     retk_status_t status;
-
-    if (ctx == NULL || path == NULL || path[0] == '\0' || out == NULL) {
-        retk_error_set(RETK_E_INVALID_ARGUMENT,
-                       "binary open requires a context and a path");
-        return RETK_E_INVALID_ARGUMENT;
-    }
-    *out = NULL;
 
     binary = (retk_binary_t *)calloc(1, sizeof(*binary));
     if (binary == NULL) {
@@ -54,6 +47,57 @@ retk_status_t retk_binary_open(retk_context_t *ctx, const char *path,
         return RETK_E_INTERNAL;
     }
     binary->string_cache->mutex_initialized = 1;
+    *out = binary;
+    return RETK_OK;
+}
+
+/*
+ * Format detection and parse for an already-populated `file` buffer.
+ * `display` names the image in log lines and error messages: the path for a
+ * mapped file, a placeholder for a borrowed buffer.
+ */
+static retk_status_t retk_binary_probe(retk_binary_t *binary,
+                                       retk_context_t *ctx,
+                                       const char *display)
+{
+    retk_status_t status;
+
+    if (binary->file_size >= 4u &&
+        memcmp(binary->file, "\x7f" "ELF", 4) == 0) {
+        status = retk_elf_parse(binary);
+    } else if (binary->file_size >= 2u && binary->file[0] == 'M' &&
+               binary->file[1] == 'Z') {
+        status = retk_pe_parse(binary);
+    } else {
+        retk_error_set(RETK_E_FORMAT, "'%s' is neither ELF nor PE", display);
+        return RETK_E_FORMAT;
+    }
+    if (status != RETK_OK) {
+        return status;
+    }
+
+    RETK_LOG(ctx, RETK_LOG_DEBUG, "loaded '%s' (%zu bytes, %zu segments)",
+             display, binary->file_size, binary->segment_count);
+    return RETK_OK;
+}
+
+retk_status_t retk_binary_open(retk_context_t *ctx, const char *path,
+                               retk_binary_t **out)
+{
+    retk_binary_t *binary;
+    retk_status_t status;
+
+    if (ctx == NULL || path == NULL || path[0] == '\0' || out == NULL) {
+        retk_error_set(RETK_E_INVALID_ARGUMENT,
+                       "binary open requires a context and a path");
+        return RETK_E_INVALID_ARGUMENT;
+    }
+    *out = NULL;
+
+    status = retk_binary_create(&binary);
+    if (status != RETK_OK) {
+        return status;
+    }
 
     binary->path = retk_copy_path(path);
     if (binary->path == NULL) {
@@ -67,25 +111,46 @@ retk_status_t retk_binary_open(retk_context_t *ctx, const char *path,
         retk_binary_close(binary);
         return status;
     }
-    if (binary->file_size >= 4u &&
-        memcmp(binary->file, "\x7f" "ELF", 4) == 0) {
-        status = retk_elf_parse(binary);
-    } else if (binary->file_size >= 2u && binary->file[0] == 'M' &&
-               binary->file[1] == 'Z') {
-        status = retk_pe_parse(binary);
-    } else {
-        retk_error_set(RETK_E_FORMAT,
-                       "'%s' is neither ELF nor PE", path);
-        retk_binary_close(binary);
-        return RETK_E_FORMAT;
-    }
+    binary->file_mapped = 1;
+
+    status = retk_binary_probe(binary, ctx, path);
     if (status != RETK_OK) {
         retk_binary_close(binary);
         return status;
     }
 
-    RETK_LOG(ctx, RETK_LOG_DEBUG, "loaded '%s' (%zu bytes, %zu segments)", path,
-             binary->file_size, binary->segment_count);
+    *out = binary;
+    return RETK_OK;
+}
+
+retk_status_t retk_binary_open_memory(retk_context_t *ctx, const void *data,
+                                      size_t size, retk_binary_t **out)
+{
+    retk_binary_t *binary;
+    retk_status_t status;
+
+    if (ctx == NULL || data == NULL || size == 0u || out == NULL) {
+        retk_error_set(RETK_E_INVALID_ARGUMENT,
+                       "memory open requires a context and a non-empty buffer");
+        return RETK_E_INVALID_ARGUMENT;
+    }
+    *out = NULL;
+
+    status = retk_binary_create(&binary);
+    if (status != RETK_OK) {
+        return status;
+    }
+
+    binary->file = (const uint8_t *)data;
+    binary->file_size = size;
+    binary->file_mapped = 0;
+
+    status = retk_binary_probe(binary, ctx, "<memory>");
+    if (status != RETK_OK) {
+        retk_binary_close(binary);
+        return status;
+    }
+
     *out = binary;
     return RETK_OK;
 }
@@ -107,7 +172,9 @@ void retk_binary_close(retk_binary_t *binary)
     free(binary->section_name_pool);
     free(binary->sections);
     free(binary->segments);
-    retk_loader_unmap_file(binary->file, binary->file_size);
+    if (binary->file_mapped) {
+        retk_loader_unmap_file(binary->file, binary->file_size);
+    }
     free(binary->path);
     free(binary);
 }

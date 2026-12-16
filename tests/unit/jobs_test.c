@@ -127,8 +127,8 @@ int main(void)
         int observed = 0;
         retk_job_t *job = NULL;
 
-        RETK_REQUIRE(retk_job_submit(ctx, retk_test_cooperative, &ticks,
-                                     &job) == RETK_OK);
+        RETK_REQUIRE(retk_job_submit(ctx, retk_test_cooperative,
+                                     (void *)&ticks, &job) == RETK_OK);
         for (index = 0; index < 2000; index++) {
             if (atomic_load(&ticks) > 0) {
                 observed = 1;

@@ -41,6 +41,8 @@ option(RETK_WERROR "Treat compiler warnings as errors" OFF)
 option(RETK_WITH_X64DBG "Build the x64dbg plugin" OFF)
 option(RETK_WITH_UNICORN "Build the isolated CPU emulation backend" OFF)
 option(RETK_WITH_KEYSTONE "Build the optional assembly backend" OFF)
+option(RETK_WITH_FUZZERS
+       "Build the fuzz targets as libFuzzer binaries (clang only)" OFF)
 
 if(RETK_WITH_X64DBG)
     if(NOT WIN32)

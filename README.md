@@ -10,6 +10,9 @@ Version 0.2.0, ABI 0.1.0.
 
 - ELF32/ELF64 and PE32/PE32+ loader: sections, segments, symbols, imports,
   exports, printable strings, SHA-256.
+- In-memory load through `retk_binary_open_memory()`: the identical parse
+  over a borrowed buffer, for callers that already hold the bytes and for
+  the fuzz targets.
 - Disassembly for x86, x86_64, arm64, ARM32 and Thumb through Capstone.
 - Optional Keystone assembler for x86, x86_64 and arm64; output is printed as
   bytes and does not patch the input file.
@@ -28,6 +31,9 @@ Version 0.2.0, ABI 0.1.0.
   and the optional decoder/emulation libraries.
 - MCP server over stdio with eight tools.
 - Reproducible source tarball; CPack DEB, RPM and TGZ output.
+- Fuzz targets for the loader, the JSON parser and the disassembly
+  pipeline: libFuzzer under `RETK_WITH_FUZZERS`, seed-corpus ctest entries
+  in every other build.
 - Public C API with an explicit ABI version reported by `retk caps`.
 - Public disassembly API includes `retk_disasm_bytes_endian()` for raw ARM and
   ARM64 buffers whose byte order is known externally.
@@ -51,7 +57,8 @@ Version 0.2.0, ABI 0.1.0.
 | Ghidra export | Optional headless JSON adapter in `scripts/ghidra/` |
 | TUI | Headless API only |
 | JSONL agent protocol | Not implemented |
-| Tests | 27 CTest cases |
+| Fuzzing | libFuzzer targets for loader, JSON and disassembly (`RETK_WITH_FUZZERS`); seed-corpus ctest entries in every other build |
+| Tests | 31 CTest cases |
 
 `retk caps` reports the engines that are active in the current build. A
 platform without a debugger backend reports `"debugger": false` rather than
@@ -113,6 +120,31 @@ retk caps
 bytes in an isolated emulator with a maximum of 10 million instructions and an
 optional timeout. Neither command writes to the input binary.
 
+### Fuzzing
+
+Three targets cover the input surfaces: `fuzz_loader` (ELF/PE parse plus
+the bounded query API), `fuzz_json` (the MCP JSON parser, including the
+serialize and re-parse round trip) and `fuzz_disasm` (decode, IR lowering
+and formatting for every supported architecture in both byte orders).
+
+```bash
+CC=clang cmake -S . -B build-fuzz -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+  -DRETK_WITH_FUZZERS=ON \
+  -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
+  -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+cmake --build build-fuzz
+./build-fuzz/tests/fuzz/fuzz_loader -max_total_time=60 \
+  tests/fixtures/fuzz/loader
+```
+
+`RETK_WITH_FUZZERS` requires clang and stops at configure time with any
+other compiler, rather than failing at link time. Without the option the
+same sources build as seed tests — `fuzz_loader_seed`, `fuzz_json_seed`
+and `fuzz_disasm_seed` — which run `tests/fixtures/fuzz/<target>/` through
+`LLVMFuzzerTestOneInput` under ctest in every build, MSVC included. CI
+runs the seed corpus under ASan/UBSan and gives each libFuzzer target a
+60-second budget on push.
+
 ### Termux
 
 ```bash
@@ -140,7 +172,6 @@ retk emulate x86_64 0x1000 b82a00000083c001
 retk entropy ./binary
 retk analyze ./binary --va 0x1000 --count 512 --json report.json
 retk xrefs ./binary --va 0x1000 --count 4096
-retk project create ./analysis.db
 ```
 
 The loader uses a read-only file mapping, leaves string extraction until a
@@ -227,8 +258,11 @@ Build the optional plugin with `-DRETK_WITH_X64DBG=ON`, `X64DBG_SDK_ROOT` and
 installation and removal. This target only builds on Windows and is separate
 from the Linux terminal executable.
 
-See [`INTEGRATIONS.md`](INTEGRATIONS.md) for the verified current state,
-integration priority, and planned files for each adapter/backend.
+See the adapter READMEs for the verified current state and the exact files
+involved: [`integrations/x64dbg`](integrations/x64dbg/README.md),
+[`integrations/rizin_radare2`](integrations/rizin_radare2/README.md),
+[`integrations/retdec`](integrations/retdec/README.md) and
+[`integrations/lief`](integrations/lief/README.md).
 
 ## Installation and packaging
 
