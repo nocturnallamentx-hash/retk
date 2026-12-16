@@ -1,3 +1,24 @@
+retk (0.3.0-1) unstable; urgency=medium
+
+  * New API retk_binary_open_memory(): parse an image from a borrowed
+    buffer, the same code path as a file open, for callers that already
+    hold the bytes.
+  * Fuzz targets for the loader, the JSON parser and the disassembly
+    pipeline. They build as libFuzzer binaries with -DRETK_WITH_FUZZERS
+    and as seed-corpus ctest entries in every other build, MSVC included.
+  * CI grows to five jobs: ASan/UBSan over the whole suite, a Windows
+    runner, a 60-second libFuzzer budget per target, and gcovr coverage.
+  * Fix a use-after-free in the job subsystem: the finish event was
+    published after worker_active dropped, so a concurrent
+    retk_job_release() could free the job mid-publish.
+  * Release backend state in retk_debugger_destroy(): the ptrace
+    backend's allocation was never handed to its own teardown.
+  * Gate the xrefs CLI test on Capstone so a build without a
+    disassembly backend has no test that cannot pass.
+  * ABI remains 0.1.0; all header changes are additive.
+
+ -- nocturnallamentx-hash <nocturnal.lamentx@gmail.com>  Wed, 16 Dec 2026 12:00:00 +0000
+
 retk (0.2.0-1) unstable; urgency=medium
 
   * New commands: entropy, xrefs, assemble, emulate, inspect.

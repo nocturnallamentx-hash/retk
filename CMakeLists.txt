@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 cmake_minimum_required(VERSION 3.20)
-project(retk VERSION 0.2.0 LANGUAGES C)
+project(retk VERSION 0.3.0 LANGUAGES C)
 
 # The ABI tag is versioned independently of the project: a release may add
 # API surface without breaking what 0.1.0 clients already compile against.

@@ -4,7 +4,7 @@ RETK is a C17 reverse-engineering toolkit for ELF and PE binaries. It parses
 binaries without executing them, decodes instructions with Capstone, and
 serves the results through a CLI, a static C library, and an MCP server.
 
-Version 0.2.0, ABI 0.1.0.
+Version 0.3.0, ABI 0.1.0.
 
 ## Capabilities
 
