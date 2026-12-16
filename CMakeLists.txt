@@ -234,6 +234,24 @@ if(RETK_LANE_B_SOURCES)
     target_sources(retk_core PRIVATE ${RETK_LANE_B_SOURCES})
 endif()
 
+# libFuzzer only records edges from translation units it instruments: a fuzz
+# target linking an uninstrumented retk_core exercises the harness and
+# nothing else, so exec/s climbs while cov stays frozen at a dozen. Turning
+# the core on in fuzz builds costs a sanitizer runtime in every binary of
+# that build, and the runtime supplies the coverage callbacks as weak
+# defaults -- the fuzz CI job passes -fsanitize=address,undefined for this.
+if(RETK_WITH_FUZZERS)
+    if(NOT CMAKE_C_FLAGS MATCHES "-fsanitize=")
+        message(FATAL_ERROR
+                "RETK_WITH_FUZZERS instruments retk_core for libFuzzer, so "
+                "every binary in this build must link a sanitizer runtime "
+                "that provides the coverage callbacks. Configure with "
+                "-DCMAKE_C_FLAGS=\"-fsanitize=address,undefined\" "
+                "(the fuzz CI job does exactly this).")
+    endif()
+    target_compile_options(retk_core PRIVATE -fsanitize=fuzzer-no-link)
+endif()
+
 add_executable(retk
     src/cli/main.c
     src/cli/usage.c

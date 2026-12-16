@@ -4,10 +4,14 @@
 # JSON parser and the disassembly pipeline. One source per target, two build
 # modes:
 #
-#   RETK_WITH_FUZZERS=ON   clang only. Each target links libFuzzer
-#                          (-fsanitize=fuzzer) and no ctest entry is
-#                          registered; the fuzz CI job runs them with a time
-#                          budget against tests/fixtures/fuzz/<target>.
+#   RETK_WITH_FUZZERS=ON   clang only. retk_core is compiled with
+#                          -fsanitize=fuzzer-no-link (see the root
+#                          CMakeLists) so the fuzzer sees coverage in the
+#                          code it is actually probing, each target links
+#                          libFuzzer (-fsanitize=fuzzer), and no ctest
+#                          entry is registered; the fuzz CI job runs them
+#                          with a time budget against
+#                          tests/fixtures/fuzz/<target>.
 #   RETK_WITH_FUZZERS=OFF  Each target gets -DRETK_FUZZ_STANDALONE and is
 #                          registered as a ctest seed test over its corpus,
 #                          so MSVC, gcc and the sanitizer jobs run the same
