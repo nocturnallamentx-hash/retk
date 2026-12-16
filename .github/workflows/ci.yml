@@ -145,4 +145,10 @@ jobs:
       - name: test
         run: ctest --test-dir build --output-on-failure
       - name: report
-        run: gcovr --root . --filter "src/" build
+        # negative_hits: gcov emits "branch taken -1" for some switch and
+        # short-circuit branches (gcc bug 68080); it is a tool artifact, not
+        # missing coverage, so warn instead of aborting the report.
+        run: >-
+          gcovr --root . --filter "src/"
+          --gcov-ignore-parse-errors=negative_hits.warn
+          build

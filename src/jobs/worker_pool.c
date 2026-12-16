@@ -40,11 +40,20 @@ static void retk_job_cancel_queued(retk_job_t *job)
     job->state = RETK_JOB_STATE_CANCELLED;
     job->cancel_requested = 1;
     retk_cond_broadcast(&job->done);
+    retk_mutex_unlock(&job->lock);
+
+    /* Publish while worker_active is still set. A waiter can wake on the
+     * broadcast above, drop the caller's reference and reach
+     * retk_job_release()'s destroy condition before this thread is done
+     * with the job; clearing the flag first let it free the job out from
+     * under the publish below. */
+    retk_job_publish_finished(job, id, RETK_E_CANCELLED);
+
+    retk_mutex_lock(&job->lock);
     job->worker_active = 0;
     destroy = job->refs == 0;
     retk_mutex_unlock(&job->lock);
 
-    retk_job_publish_finished(job, id, RETK_E_CANCELLED);
     if (destroy) {
         retk_job_destroy(job);
     }
@@ -61,12 +70,19 @@ static void retk_job_finish(retk_job_t *job, int force_cancelled)
     job->state = cancelled ? RETK_JOB_STATE_CANCELLED : RETK_JOB_STATE_DONE;
     id = job->id;
     retk_cond_broadcast(&job->done);
+    retk_mutex_unlock(&job->lock);
+
+    /* Same ordering as retk_job_cancel_queued(): the finish event goes out
+     * before worker_active drops, so a waiter that returns from
+     * retk_job_wait() and releases the job cannot destroy it mid-publish. */
+    retk_job_publish_finished(job, id,
+                              cancelled ? RETK_E_CANCELLED : RETK_OK);
+
+    retk_mutex_lock(&job->lock);
     job->worker_active = 0;
     destroy = job->refs == 0;
     retk_mutex_unlock(&job->lock);
 
-    retk_job_publish_finished(job, id,
-                              cancelled ? RETK_E_CANCELLED : RETK_OK);
     if (destroy) {
         retk_job_destroy(job);
     }

@@ -31,16 +31,28 @@ static void retk_test_mark(void *user)
     *flag = 1;
 }
 
+/*
+ * The job API hands the worker a void *, and a pointer to an atomic would
+ * have to drop its _Atomic qualifier on the way in: MSVC reports the
+ * implicit conversion as C4090, and the explicit cast that silences MSVC is
+ * rejected by gcc's -Wcast-qual. Wrapping the atomic in a struct keeps the
+ * outer pointer unqualified, so neither compiler has a qualifier to
+ * complain about.
+ */
+typedef struct {
+    _Atomic int value;
+} retk_test_ticks_t;
+
 static void retk_test_cooperative(void *user)
 {
-    _Atomic int *ticks = (_Atomic int *)user;
+    retk_test_ticks_t *ticks = (retk_test_ticks_t *)user;
     int index;
 
     for (index = 0; index < 4000; index++) {
         if (retk_job_cancelled()) {
             return;
         }
-        atomic_fetch_add(ticks, 1);
+        atomic_fetch_add(&ticks->value, 1);
         retk_thread_sleep_ms(1);
     }
 }
@@ -123,14 +135,15 @@ int main(void)
 
     /* Running jobs observe cooperative cancellation. */
     {
-        _Atomic int ticks = 0;
+        retk_test_ticks_t ticks;
         int observed = 0;
         retk_job_t *job = NULL;
 
-        RETK_REQUIRE(retk_job_submit(ctx, retk_test_cooperative,
-                                     (void *)&ticks, &job) == RETK_OK);
+        atomic_init(&ticks.value, 0);
+        RETK_REQUIRE(retk_job_submit(ctx, retk_test_cooperative, &ticks,
+                                     &job) == RETK_OK);
         for (index = 0; index < 2000; index++) {
-            if (atomic_load(&ticks) > 0) {
+            if (atomic_load(&ticks.value) > 0) {
                 observed = 1;
                 break;
             }
