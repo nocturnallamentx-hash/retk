@@ -48,6 +48,10 @@ typedef struct {
     retk_status_t (*threads)(void *user, int32_t **tids, size_t *n);
     retk_status_t (*wait_event)(void *user, retk_debug_event_t *ev,
                                 uint32_t timeout_ms);
+    /* Releases whatever init() allocated into user. Optional: a backend that
+     * owns no state, or a caller-built vtable, leaves it NULL. Called after
+     * detach so the backend is still usable while tearing down. */
+    void (*done)(void *user);
 } retk_debug_backend_vtable_t;
 
 typedef struct {
@@ -110,5 +114,6 @@ void retk_ptrace_backend_done(void *user);
 int retk_debugger_available(void);
 void retk_unicorn_backend_init(retk_debug_backend_vtable_t *vtable,
                                void **user);
+void retk_unicorn_backend_done(void *user);
 
 #endif /* RETK_DEBUG_INTERNAL_H */

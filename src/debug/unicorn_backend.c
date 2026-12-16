@@ -71,5 +71,13 @@ void retk_unicorn_backend_init(retk_debug_backend_vtable_t *vtable,
     vtable->mem_write = u_mem_write;
     vtable->threads = u_threads;
     vtable->wait_event = u_event;
+    vtable->done = retk_unicorn_backend_done;
     *user = NULL;
+}
+
+void retk_unicorn_backend_done(void *user)
+{
+    /* The stub backend owns no state; kept so a future allocating backend
+     * only has to fill this in. */
+    (void)user;
 }

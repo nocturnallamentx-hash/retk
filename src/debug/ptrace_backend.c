@@ -333,6 +333,7 @@ void retk_ptrace_backend_init(retk_debug_backend_vtable_t *vtable,
     vtable->mem_write = ptrace_mem_write;
     vtable->threads = ptrace_threads;
     vtable->wait_event = ptrace_wait_event;
+    vtable->done = retk_ptrace_backend_done;
     *user = s;
 }
 
@@ -411,6 +412,7 @@ void retk_ptrace_backend_init(retk_debug_backend_vtable_t *vtable,
     vtable->mem_write = unsupported_mem_write;
     vtable->threads = unsupported_threads;
     vtable->wait_event = unsupported_event;
+    vtable->done = retk_ptrace_backend_done;
     *user = NULL;
 }
 

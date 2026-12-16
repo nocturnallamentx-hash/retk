@@ -33,6 +33,12 @@ retk_status_t retk_debugger_create(retk_debug_backend_t backend,
     void *user = NULL;
 
     (void)arch;
+    /* Validate before the backend allocates: init() puts state in user that
+     * only the returned debugger would ever release. */
+    if (out == NULL) {
+        return RETK_E_INVALID_ARGUMENT;
+    }
+    *out = NULL;
     memset(&vtable, 0, sizeof(vtable));
     if (backend == RETK_DBG_PTRACE) {
         retk_ptrace_backend_init(&vtable, &user);
@@ -51,6 +57,9 @@ void retk_debugger_destroy(retk_debugger_t *d)
     }
     if (d->attached && d->vtable.detach != NULL) {
         (void)d->vtable.detach(d->user);
+    }
+    if (d->vtable.done != NULL) {
+        d->vtable.done(d->user);
     }
     free(d);
 }
